@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "fitcheck",
+  "main": "worker/index.js",
+  "compatibility_date": "2025-06-01",
+
+  // The leaderboard page. Files in web/ are served as-is; anything that
+  // isn't a file (/submit, /api/*, /admin/*) reaches the Worker code.
+  "assets": {
+    "directory": "./web",
+    "not_found_handling": "none"
+  },
+
+  // Create with `npm run db:create`, then paste the id it prints here.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "fitcheck",
+      "database_id": "REPLACE-WITH-ID-FROM-db-create"
+    }
+  ]
+
+  // ADMIN_SECRET is a secret, not a var: `npx wrangler secret put ADMIN_SECRET`
+  // For local dev it lives in .dev.vars (gitignored).
+}

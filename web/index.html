@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FitCheck</title>
+  <meta name="color-scheme" content="light">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="wrap">
+    <header class="top">
+      <div>
+        <h1 id="title">FitCheck</h1>
+        <p class="sub" id="subtitle">Today</p>
+      </div>
+      <p class="meta" id="status">Loading…</p>
+    </header>
+
+    <section class="card" aria-labelledby="today-h">
+      <div class="card-head">
+        <h2 id="today-h">Today</h2>
+        <span class="hint" id="goal-hint"></span>
+      </div>
+      <ol class="ranking" id="today"></ol>
+      <p class="empty" id="today-empty" hidden>No steps logged yet today.</p>
+    </section>
+
+    <section class="card" aria-labelledby="week-h">
+      <div class="card-head">
+        <h2 id="week-h">Last 7 days</h2>
+        <span class="hint">Sorted by weekly total</span>
+      </div>
+      <div class="table-scroll">
+        <table class="week" id="week">
+          <thead><tr id="week-head"></tr></thead>
+          <tbody id="week-body"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="week-empty" hidden>Nothing logged this week.</p>
+    </section>
+
+    <footer class="foot">
+      <span id="demo-note" hidden>Showing demo data. Set <code>demo: false</code> in <code>config.js</code> to go live.</span>
+      <span id="refresh-note">Refreshes every 5 minutes.</span>
+    </footer>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

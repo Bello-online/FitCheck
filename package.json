@@ -1,0 +1,15 @@
+{
+  "name": "fitcheck",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:create": "wrangler d1 create fitcheck",
+    "db:init": "wrangler d1 execute fitcheck --remote --file worker/schema.sql",
+    "db:init:local": "wrangler d1 execute fitcheck --local --file worker/schema.sql"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}
