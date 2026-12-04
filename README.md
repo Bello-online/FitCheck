@@ -3,7 +3,13 @@
 A step leaderboard for a group of friends. Each person's iPhone runs an Apple
 Shortcut through the day that reads their step count from Health and posts it to a
 Cloudflare Worker. The same Worker stores the numbers in a D1 database and
-serves the webpage that shows today's ranking and the last 7 days.
+serves the webpage.
+
+The page shows a summary row (group total today, how many are past the goal,
+the longest current streak), a ranking you can switch between today, this
+week and this month with a finish line at the goal, a 14-day trend chart where
+tapping a name follows that person and shows their average, best day, days at
+goal and streak, and a 7-day table. Hover or tap the chart for a day's numbers.
 
 One URL, no server to run, free on Cloudflare's free tier.
 

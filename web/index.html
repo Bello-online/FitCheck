@@ -17,18 +17,85 @@
         <h1 id="title">FitCheck</h1>
         <p class="sub" id="subtitle">Today</p>
       </div>
-      <p class="meta" id="status">Loading</p>
+      <div class="top-right">
+        <p class="meta" id="status">Loading</p>
+        <button class="icon-btn" id="refresh" type="button" aria-label="Refresh now" title="Refresh now">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+        </button>
+      </div>
     </header>
 
-    <section class="card" aria-labelledby="today-h">
+    <section class="stats" aria-label="Summary">
+      <div class="stat">
+        <span class="stat-label">Together today</span>
+        <span class="stat-figure" id="stat-total">0</span>
+        <span class="stat-sub" id="stat-total-sub"></span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">At goal today</span>
+        <span class="stat-figure" id="stat-goal">0</span>
+        <span class="stat-sub" id="stat-goal-sub"></span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Longest streak</span>
+        <span class="stat-figure" id="stat-streak">0</span>
+        <span class="stat-sub" id="stat-streak-sub"></span>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Ranking">
       <div class="card-head">
-        <h2 id="today-h">Today</h2>
+        <div class="seg" role="tablist" aria-label="Range">
+          <button type="button" role="tab" class="on" aria-selected="true" data-range="today">Today</button>
+          <button type="button" role="tab" aria-selected="false" data-range="week">This week</button>
+          <button type="button" role="tab" aria-selected="false" data-range="month">This month</button>
+        </div>
         <span class="hint"><span class="finish-key" aria-hidden="true"></span><span id="goal-hint"></span></span>
       </div>
-      <ol class="lanes" id="today"></ol>
-      <div class="empty" id="today-empty" hidden>
-        <p class="empty-title">Nothing logged yet today</p>
-        <p class="empty-sub">Each phone sends its count once an hour</p>
+      <ol class="lanes" id="lanes"></ol>
+      <div class="empty" id="lanes-empty" hidden>
+        <p class="empty-title" id="lanes-empty-title">Nothing logged yet today</p>
+        <p class="empty-sub">Each phone sends its count through the day</p>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="trend-h">
+      <div class="card-head">
+        <h2 id="trend-h">Last 14 days</h2>
+        <span class="hint" id="chart-hint">Tap a name to follow one person</span>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div class="chart-wrap">
+        <svg id="chart" viewBox="0 0 640 240" role="img" aria-label="Daily steps per person over the last 14 days"></svg>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+      <div class="empty" id="chart-empty" hidden>
+        <p class="empty-title">Nothing logged in the last 14 days</p>
+      </div>
+      <div class="detail" id="detail" hidden>
+        <div class="detail-head">
+          <span class="detail-name" id="detail-name"></span>
+          <button type="button" class="text-btn" id="detail-clear">Clear</button>
+        </div>
+        <div class="detail-grid">
+          <div class="stat small">
+            <span class="stat-label">Average a day</span>
+            <span class="stat-figure" id="d-avg">0</span>
+          </div>
+          <div class="stat small">
+            <span class="stat-label">Best day</span>
+            <span class="stat-figure" id="d-best">0</span>
+            <span class="stat-sub" id="d-best-sub"></span>
+          </div>
+          <div class="stat small">
+            <span class="stat-label">Days at goal</span>
+            <span class="stat-figure" id="d-goal">0</span>
+          </div>
+          <div class="stat small">
+            <span class="stat-label">Current streak</span>
+            <span class="stat-figure" id="d-streak">0</span>
+          </div>
+        </div>
       </div>
     </section>
 
