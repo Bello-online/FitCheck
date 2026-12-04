@@ -2,7 +2,7 @@
 
 Each friend builds this once on their iPhone (about 3 minutes), pastes in
 their token, and sets it to run automatically. After that it posts their
-step count to the leaderboard every day without them touching it.
+step count to the leaderboard every hour without them touching it.
 
 Build it once yourself, then share it with friends as an iCloud link
 (Shortcut → ⋯ → Share). They only have to change the token in step 1.
@@ -60,21 +60,32 @@ If it errors with `unknown token`, the token in step 1 doesn't match a
 member. Any other 4xx means the URL or a field name is off; the response
 body says which.
 
-## Automate it
+## Automate it: hourly
 
-Shortcuts app → **Automation** tab → `+` → **Time of Day**.
+Steps should reach the board every hour. Shortcuts has no "every hour"
+trigger, so you create one **Time of Day** automation per hour. Each one
+takes about 15 seconds; the whole set is a one-time 5 minute job.
 
-- Time: **9:00 PM**, Repeat: **Daily**
+Shortcuts app -> **Automation** tab -> `+` -> **Time of Day**:
+
+- Time: the hour (7:00 AM first), Repeat: **Daily**
 - Choose **Run Immediately** (not "Run After Confirmation") so it fires
-  without a prompt.
-- Next → pick **Send Steps**.
+  without a prompt. Turn off **Notify When Run** so it stays silent.
+- Next -> pick **Send Steps** -> Done.
 
-Because re-submitting a day overwrites it, you can add more time triggers
-(for example 12:00 PM and 6:00 PM too) so the board moves during the day,
-and a late one at 11:50 PM to catch the final total.
+Repeat for every hour you're normally awake and moving, for example 7 AM
+through 11 PM on the hour, plus one at **11:55 PM** to catch the final
+total for the day. Re-submitting a day overwrites it, so the board just
+shows the latest number, and the "x min ago" label next to each name shows
+how fresh it is.
 
-Time-of-day automations run in the background as long as the phone has been
-unlocked at least once since it last restarted.
+A trigger that fires while the phone is locked still runs, as long as the
+phone has been unlocked at least once since it last restarted. If a run
+happens before any steps are logged (right after midnight), it posts 0 for
+the new day, which is correct.
+
+If 17 automations feels like too many, every 2 hours works the same way
+with half the taps.
 
 ## Fitbit users
 

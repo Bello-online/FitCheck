@@ -90,11 +90,12 @@ async function listSteps(url, env) {
 // ---- admin ----------------------------------------------------------------
 
 async function admin(request, env, path) {
-  if (!env.ADMIN_SECRET) {
+  const secret = (env.ADMIN_SECRET || "").trim();
+  if (!secret) {
     return json({ error: "ADMIN_SECRET is not set. Run: npx wrangler secret put ADMIN_SECRET" }, 503);
   }
-  const auth = request.headers.get("Authorization") || "";
-  if (auth !== `Bearer ${env.ADMIN_SECRET}`) return json({ error: "unauthorized" }, 401);
+  const auth = (request.headers.get("Authorization") || "").trim();
+  if (auth !== `Bearer ${secret}`) return json({ error: "unauthorized" }, 401);
 
   if (path === "/admin/members" && request.method === "GET") {
     const { results } = await env.DB.prepare(
