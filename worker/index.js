@@ -1,7 +1,7 @@
 // FitCheck Worker.
 //
 //   POST /submit                 { token, day, steps }   <- the iPhone Shortcut
-//   GET  /api/steps?from=YYYY-MM-DD                       <- the webpage
+//   GET  /api/steps?from=YYYY-MM-DD&to=YYYY-MM-DD         <- the webpage
 //   POST /admin/members          { name }  -> { name, token }   (Bearer ADMIN_SECRET)
 //   GET  /admin/members                                          (Bearer ADMIN_SECRET)
 //   DELETE /admin/members/:token                                 (Bearer ADMIN_SECRET)
@@ -73,15 +73,17 @@ async function listSteps(url, env) {
     d.setUTCDate(d.getUTCDate() - 6);
     from = d.toISOString().slice(0, 10);
   }
+  let to = url.searchParams.get("to") || "";
+  if (!DAY_RE.test(to)) to = "9999-12-31";
 
   const { results } = await env.DB.prepare(
     `select m.name, d.day, d.steps, d.updated_at
        from daily_steps d
        join members m on m.id = d.member_id
-      where d.day >= ?1
+      where d.day >= ?1 and d.day <= ?2
       order by d.day desc, d.steps desc`
   )
-    .bind(from)
+    .bind(from, to)
     .all();
 
   return json(results, 200, { "Cache-Control": "no-store" });

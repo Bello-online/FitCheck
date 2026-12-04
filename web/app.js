@@ -6,7 +6,15 @@
   const CHART_DAYS = 14;
   const WEEK_DAYS = 7;
   const REFRESH_MS = 5 * 60 * 1000;
+  const TICK_MS = 30 * 1000;
   const STORE_KEY = "fitcheck.selected";
+  const WAKE_START = 7;   // pace marker runs from 7 AM
+  const WAKE_END = 23;    // to 11 PM
+  const STRIDE_M = 0.762; // rough metres per step, for the "about N km" line
+
+  const CHECK = '<svg class="cal-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+
+  const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const $ = (id) => document.getElementById(id);
   const pad = (n) => String(n).padStart(2, "0");
@@ -30,9 +38,7 @@
   function monthDays() {
     const today = dayOffset(0);
     const out = [];
-    for (let d = 1; d <= today.getDate(); d++) {
-      out.push(ymd(new Date(today.getFullYear(), today.getMonth(), d)));
-    }
+    for (let d = 1; d <= today.getDate(); d++) out.push(ymd(new Date(today.getFullYear(), today.getMonth(), d)));
     return out;
   }
 
@@ -46,78 +52,79 @@
     return `${Math.round(h / 24)} d ago`;
   }
 
-  function esc(s) {
-    return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  }
-
-  function shortDate(d) {
-    return parse(d).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-  }
-
-  function weekday(d) {
-    return parse(d).toLocaleDateString(undefined, { weekday: "short" });
-  }
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const shortDate = (d) => parse(d).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const weekday = (d) => parse(d).toLocaleDateString(undefined, { weekday: "short" });
 
   // ---- state --------------------------------------------------------------
 
-  let people = new Map(); // name -> { days: Map(day -> steps), updated, lastDay }
+  let people = new Map(); // name -> { days: Map(day -> steps), updated }
   let names = [];
   let range = "today";
   let selected = null;
   let settled = false;
   let hoverDay = null;
   let chartDays = [];
+  let loadedFrom = null;
+  let calMonth = new Date(dayOffset(0).getFullYear(), dayOffset(0).getMonth(), 1);
+  let calPick = null;
 
   try { selected = localStorage.getItem(STORE_KEY) || null; } catch (_) { /* private mode */ }
 
   // ---- data ---------------------------------------------------------------
 
-  function fetchFrom() {
+  function defaultFrom() {
     const monthStart = new Date(dayOffset(0));
     monthStart.setDate(1);
     const chartStart = dayOffset(-(CHART_DAYS - 1));
     return ymd(monthStart < chartStart ? monthStart : chartStart);
   }
 
-  async function fetchRows() {
-    if (DEMO) return demoRows();
-    const res = await fetch(`${API}/api/steps?from=${fetchFrom()}`, { cache: "no-store" });
+  async function fetchRange(from, to) {
+    if (DEMO) return demoRows(from, to);
+    const res = await fetch(`${API}/api/steps?from=${from}&to=${to}`, { cache: "no-store" });
     if (!res.ok) throw new Error(`API ${res.status}: ${await res.text()}`);
     return res.json();
   }
 
-  function index(rows) {
-    people = new Map();
+  function merge(rows) {
     rows.forEach((r) => {
-      if (!people.has(r.name)) people.set(r.name, { days: new Map(), updated: null, lastDay: null });
+      if (!people.has(r.name)) people.set(r.name, { days: new Map(), updated: null });
       const p = people.get(r.name);
       p.days.set(r.day, r.steps);
       if (!p.updated || r.updated_at > p.updated) p.updated = r.updated_at;
-      if (!p.lastDay || r.day > p.lastDay) p.lastDay = r.day;
     });
     names = [...people.keys()].sort((a, b) => a.localeCompare(b));
     if (selected && !people.has(selected)) selected = null;
   }
 
-  function demoRows() {
+  // Load older data on demand, for calendar months before what the page has.
+  async function ensureFrom(from) {
+    if (loadedFrom && from >= loadedFrom) return;
+    const end = loadedFrom ? ymd(new Date(parse(loadedFrom).getTime() - 86400000)) : ymd(dayOffset(0));
+    merge(await fetchRange(from, end));
+    loadedFrom = from;
+  }
+
+  function hash(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return ((h >>> 0) % 10000) / 10000;
+  }
+
+  function demoRows(from, to) {
     const who = ["Seni", "Yinka", "KT", "Priya", "Jordan"];
     const base = [9800, 12400, 6100, 14200, 8300];
     const rows = [];
-    let seed = 11;
-    const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
-    const from = parse(fetchFrom());
-    const n = Math.round((dayOffset(0) - from) / 86400000) + 1;
-    for (let i = 0; i < n; i++) {
-      const day = ymd(dayOffset(-i));
+    const today = ymd(dayOffset(0));
+    for (let d = parse(from); ymd(d) <= to && ymd(d) <= today; d.setDate(d.getDate() + 1)) {
+      const day = ymd(d);
       who.forEach((name, p) => {
-        if (i === 0 && p === 4) return;
-        if (i === 3 && p === 1) return;
-        if (i === 9 && p === 2) return;
-        const steps = Math.round(base[p] * (0.55 + rnd() * 0.9) * (i === 0 ? 0.65 : 1));
-        rows.push({
-          name, day, steps,
-          updated_at: new Date(Date.now() - (i * 24 * 60 + Math.round(rnd() * 240)) * 60000).toISOString(),
-        });
+        const r = hash(day + name);
+        if (r < 0.07) return; // a missed day now and then
+        const steps = Math.round(base[p] * (0.55 + r * 0.9) * (day === today ? 0.65 : 1));
+        const agoMin = day === today ? Math.round(r * 90) : 24 * 60;
+        rows.push({ name, day, steps, updated_at: new Date(Date.now() - agoMin * 60000).toISOString() });
       });
     }
     return rows;
@@ -130,7 +137,6 @@
   const loggedOver = (p, days) => days.filter((d) => stepsOn(p, d) != null).length;
   const atGoalOver = (p, days) => days.filter((d) => (stepsOn(p, d) || 0) >= GOAL).length;
 
-  // Consecutive days at goal, counting back from today, or from yesterday if today isn't there yet.
   function streak(p) {
     let i = (stepsOn(p, ymd(dayOffset(0))) || 0) >= GOAL ? 0 : 1;
     let n = 0;
@@ -157,7 +163,56 @@
     return [ymd(dayOffset(0))];
   }
 
-  // ---- render: summary ----------------------------------------------------
+  // Where you should be by now to land on the goal by evening.
+  function paceNow() {
+    const now = new Date();
+    const h = now.getHours() + now.getMinutes() / 60;
+    const f = Math.max(0, Math.min(1, (h - WAKE_START) / (WAKE_END - WAKE_START)));
+    return Math.round(GOAL * f);
+  }
+
+  function rankOn(day) {
+    const r = new Map();
+    names.map((n) => ({ n, v: stepsOn(people.get(n), day) }))
+      .filter((x) => x.v != null)
+      .sort((a, b) => b.v - a.v)
+      .forEach((x, i) => r.set(x.n, i + 1));
+    return r;
+  }
+
+  // ---- small animations ---------------------------------------------------
+
+  function tween(el, to, format) {
+    const from = Number(el.dataset.v || 0);
+    el.dataset.v = String(to);
+    if (reduceMotion || from === to) { el.textContent = format(to); return; }
+    const start = performance.now();
+    const dur = 600;
+    (function step(t) {
+      const k = Math.min(1, (t - start) / dur);
+      const e = 1 - Math.pow(1 - k, 3);
+      el.textContent = format(from + (to - from) * e);
+      if (k < 1) requestAnimationFrame(step);
+    })(start);
+  }
+
+  // ---- render: header -----------------------------------------------------
+
+  function renderInsight() {
+    const today = ymd(dayOffset(0));
+    const list = names.map((n) => ({ n, v: stepsOn(people.get(n), today) }))
+      .filter((r) => r.v != null)
+      .sort((a, b) => b.v - a.v);
+    const parts = [];
+    if (list.length) {
+      const l = list[0];
+      parts.push(l.v >= GOAL ? `${l.n} leads today and is past the goal` : `${l.n} leads today, ${fmt(GOAL - l.v)} short of the goal`);
+    }
+    const weekSteps = names.reduce((s, n) => s + sumOver(people.get(n), lastNDays(WEEK_DAYS)), 0);
+    if (weekSteps) parts.push(`together about ${fmt((weekSteps * STRIDE_M) / 1000)} km this week`);
+    $("insight").textContent = parts.join(" · ");
+    $("insight").hidden = parts.length === 0;
+  }
 
   function renderStats() {
     const today = ymd(dayOffset(0));
@@ -170,7 +225,7 @@
       totalY += stepsOn(p, yesterday) || 0;
     });
 
-    $("stat-total").textContent = fmt(total);
+    tween($("stat-total"), total, fmt);
     $("stat-total-sub").textContent = totalY ? `yesterday ${fmt(totalY)}` : "no data yesterday";
 
     $("stat-goal").textContent = present ? `${crossed} of ${present}` : "0";
@@ -190,6 +245,8 @@
   function renderLanes() {
     const days = rangeDays();
     const goal = GOAL * days.length;
+    const yRank = range === "today" ? rankOn(ymd(dayOffset(-1))) : new Map();
+
     const list = names
       .map((n) => {
         const p = people.get(n);
@@ -200,8 +257,7 @@
 
     const ol = $("lanes");
     ol.innerHTML = "";
-    const empty = $("lanes-empty");
-    empty.hidden = list.length > 0;
+    $("lanes-empty").hidden = list.length > 0;
     $("lanes-empty-title").textContent =
       range === "today" ? "Nothing logged yet today" : range === "week" ? "Nothing logged this week" : "Nothing logged this month";
 
@@ -212,6 +268,12 @@
     const scale = Math.max(goal * 1.15, top * 1.05);
     const goalPct = ((goal / scale) * 100).toFixed(2);
 
+    const pace = range === "today" ? paceNow() : 0;
+    const showPace = pace > 0 && pace < goal;
+    $("pace-wrap").hidden = !showPace;
+    if (showPace) $("pace-hint").textContent = `Pace ${fmt(pace)}`;
+    const pacePct = ((pace / scale) * 100).toFixed(2);
+
     list.forEach((r, i) => {
       const li = document.createElement("li");
       li.className = "lane" + (r.value >= goal ? " crossed" : "") + (r.name === selected ? " selected" : "");
@@ -220,15 +282,22 @@
       li.setAttribute("role", "button");
       li.setAttribute("aria-pressed", String(r.name === selected));
       const w = Math.min(1, r.value / scale).toFixed(4);
-      const meta = range === "today"
-        ? ago(r.updated)
-        : `${r.atGoal} of ${days.length} days at goal`;
+
+      const meta = range === "today" ? ago(r.updated) : `${r.atGoal} of ${days.length} days at goal`;
+      let move = "";
+      if (range === "today" && yRank.has(r.name)) {
+        const d = yRank.get(r.name) - (i + 1);
+        if (d > 0) move = `<span class="move up" title="Up ${d} from yesterday">▲${d}</span>`;
+        else if (d < 0) move = `<span class="move down" title="Down ${-d} from yesterday">▼${-d}</span>`;
+      }
+
       li.innerHTML = `
         <span class="rank">${i + 1}</span>
-        <span class="name">${esc(r.name)}<small>${esc(meta)}</small></span>
+        <span class="name">${esc(r.name)}<small>${esc(meta)}</small>${move}</span>
         <span class="steps">${fmt(r.value)}</span>
-        <span class="track-wrap" style="--goal:${goalPct}%">
+        <span class="track-wrap" style="--goal:${goalPct}%;--pace:${pacePct}%">
           <span class="track"><i class="fill" style="--w:${settled ? w : 0}"></i></span>
+          ${showPace ? '<i class="pace" aria-hidden="true"></i>' : ""}
           <i class="finish" aria-hidden="true"></i>
         </span>`;
       ol.appendChild(li);
@@ -290,15 +359,12 @@
     if (!any) return;
 
     let out = "";
-    // grid
     [0, top].forEach((v) => {
       out += `<line class="grid" x1="${C.L}" x2="${C.W - C.R}" y1="${y(v)}" y2="${y(v)}"/>`;
       out += `<text class="ylab" x="${C.L - 8}" y="${y(v)}">${fmt(v)}</text>`;
     });
-    // goal line, the finish line turned sideways
     out += `<line class="goal" x1="${C.L}" x2="${C.W - C.R}" y1="${y(GOAL)}" y2="${y(GOAL)}"/>`;
     out += `<text class="ylab goal-lab" x="${C.L - 8}" y="${y(GOAL)}">${fmt(GOAL)}</text>`;
-    // x labels, every other day
     chartDays.forEach((d, i) => {
       if ((chartDays.length - 1 - i) % 2 !== 0) return;
       const anchor = i === 0 ? "start" : i === chartDays.length - 1 ? "end" : "middle";
@@ -321,9 +387,7 @@
         if (s.length === 1) out += `<circle class="${cls} dot" cx="${s[0][0]}" cy="${s[0][1]}" r="2.5"/>`;
         else out += `<path class="${cls}" d="${smooth(s)}"/>`;
       });
-      if (n === selected) {
-        segs.flat().forEach(([cx, cy]) => { out += `<circle class="pt" cx="${cx}" cy="${cy}" r="3"/>`; });
-      }
+      if (n === selected) segs.flat().forEach(([cx, cy]) => { out += `<circle class="pt" cx="${cx}" cy="${cy}" r="3"/>`; });
     });
 
     out += `<line id="cursor" class="cursor" x1="0" x2="0" y1="${C.T}" y2="${C.T + innerH}" visibility="hidden"/>`;
@@ -349,10 +413,7 @@
     cursor.setAttribute("visibility", "visible");
 
     const d = chartDays[i];
-    const vals = names
-      .map((n) => ({ n, v: stepsOn(people.get(n), d) }))
-      .filter((r) => r.v != null)
-      .sort((a, b) => b.v - a.v);
+    const vals = names.map((n) => ({ n, v: stepsOn(people.get(n), d) })).filter((r) => r.v != null).sort((a, b) => b.v - a.v);
     tip.innerHTML =
       `<div class="tip-date">${esc(weekday(d))} ${esc(shortDate(d))}</div>` +
       (vals.length
@@ -360,7 +421,6 @@
         : `<div class="tip-row"><span>No data</span></div>`);
     tip.hidden = false;
 
-    const wrap = svg.parentElement;
     const rect = svg.getBoundingClientRect();
     const scale = rect.width / C.W;
     const left = px * scale;
@@ -368,7 +428,6 @@
     tip.style.left = flip ? "" : `${left + 10}px`;
     tip.style.right = flip ? `${rect.width - left + 10}px` : "";
     tip.style.top = `${C.T * scale}px`;
-    void wrap;
   }
 
   function dayFromPointer(e) {
@@ -390,12 +449,114 @@
     const logged = loggedOver(p, days);
     const best = bestDay(p, days);
     $("detail-name").textContent = `${selected}, last ${CHART_DAYS} days`;
-    $("d-avg").textContent = logged ? fmt(sumOver(p, days) / logged) : "0";
-    $("d-best").textContent = best ? fmt(best.steps) : "0";
+    tween($("d-avg"), logged ? sumOver(p, days) / logged : 0, fmt);
+    tween($("d-best"), best ? best.steps : 0, fmt);
     $("d-best-sub").textContent = best ? `${weekday(best.day)} ${shortDate(best.day)}` : "no days logged";
     $("d-goal").textContent = `${atGoalOver(p, days)} of ${logged}`;
     $("d-streak").textContent = String(streak(p));
     box.hidden = false;
+  }
+
+  // ---- render: calendar ---------------------------------------------------
+
+  function renderCalendar() {
+    const y = calMonth.getFullYear(), m = calMonth.getMonth();
+    const first = new Date(y, m, 1);
+    const daysIn = new Date(y, m + 1, 0).getDate();
+    const todayD = dayOffset(0);
+    const today = ymd(todayD);
+    const isCurrent = y === todayD.getFullYear() && m === todayD.getMonth();
+    const p = selected ? people.get(selected) : null;
+
+    $("cal-title").textContent = first.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    $("cal-next").disabled = isCurrent;
+    $("cal-hint").textContent = selected ? `Following ${selected}` : "Everyone";
+
+    const head = $("cal-head");
+    if (!head.childElementCount) {
+      const sunday = new Date(2026, 10, 1); // a Sunday
+      head.innerHTML = [0, 1, 2, 3, 4, 5, 6].map((i) => {
+        const d = new Date(sunday); d.setDate(sunday.getDate() + i);
+        return `<span>${esc(d.toLocaleDateString(undefined, { weekday: "narrow" }))}</span>`;
+      }).join("");
+    }
+
+    const monthList = [];
+    let out = "";
+    for (let i = 0; i < first.getDay(); i++) out += `<span class="cal-blank"></span>`;
+    for (let d = 1; d <= daysIn; d++) {
+      const day = ymd(new Date(y, m, d));
+      const future = day > today;
+      if (!future) monthList.push(day);
+      const cls = ["cal-day", day === today ? "cal-today" : "", day === calPick ? "cal-pick" : "", future ? "cal-future" : ""].join(" ").trim();
+      let inner = `<span class="cal-num">${d}</span>`;
+      let style = "";
+      let title = shortDate(day);
+      if (future) {
+        /* just the number */
+      } else if (p) {
+        const v = stepsOn(p, day);
+        if (v != null) {
+          const heat = Math.min(1, v / GOAL);
+          style = `--heat:${heat.toFixed(3)}`;
+          inner += (v >= GOAL ? CHECK : "") + `<span class="cal-val">${fmt(v)}</span>`;
+          title += `: ${fmt(v)}${v >= GOAL ? ", goal hit" : ""}`;
+        } else {
+          title += ": not logged";
+        }
+      } else {
+        const dots = names.map((n) => {
+          const v = stepsOn(people.get(n), day);
+          const k = v == null ? "none" : v >= GOAL ? "hit" : "some";
+          return `<i class="dot ${k}"></i>`;
+        }).join("");
+        const hits = names.filter((n) => (stepsOn(people.get(n), day) || 0) >= GOAL).length;
+        if (hits) inner += CHECK;
+        inner += `<span class="dots">${dots}</span>`;
+        title += `: ${hits} of ${names.length} at goal`;
+      }
+      out += `<button type="button" class="${cls}" data-day="${day}" style="${style}" title="${esc(title)}"${future ? " disabled" : ""}>${inner}</button>`;
+    }
+    $("cal").innerHTML = out;
+
+    // The picked day, or the month in one line
+    const note = $("cal-note");
+    if (calPick && calPick.slice(0, 7) === `${y}-${pad(m + 1)}`) {
+      const label = `${weekday(calPick)} ${shortDate(calPick)}`;
+      if (p) {
+        const v = stepsOn(p, calPick);
+        note.textContent = v == null ? `${label}: not logged` : `${label}: ${fmt(v)} steps${v >= GOAL ? ", goal hit" : `, ${fmt(GOAL - v)} short`}`;
+      } else {
+        const vals = names.map((n) => ({ n, v: stepsOn(people.get(n), calPick) })).filter((r) => r.v != null).sort((a, b) => b.v - a.v);
+        note.textContent = vals.length ? `${label}: ` + vals.map((r) => `${r.n} ${fmt(r.v)}`).join(" · ") : `${label}: nothing logged`;
+      }
+      return;
+    }
+    if (p) {
+      const logged = loggedOver(p, monthList);
+      const best = bestDay(p, monthList);
+      note.textContent = logged
+        ? `${atGoalOver(p, monthList)} of ${logged} days at goal · ${fmt(sumOver(p, monthList))} steps · best ${fmt(best.steps)} on ${shortDate(best.day)}`
+        : "Nothing logged this month";
+    } else {
+      const anyHit = monthList.filter((d) => names.some((n) => (stepsOn(people.get(n), d) || 0) >= GOAL)).length;
+      const total = names.reduce((s, n) => s + sumOver(people.get(n), monthList), 0);
+      note.textContent = total ? `${anyHit} ${anyHit === 1 ? "day" : "days"} with someone at goal · ${fmt(total)} steps together` : "Nothing logged this month";
+    }
+  }
+
+  async function moveMonth(delta) {
+    const next = new Date(calMonth.getFullYear(), calMonth.getMonth() + delta, 1);
+    if (next > dayOffset(0)) return;
+    calMonth = next;
+    calPick = null;
+    try {
+      await ensureFrom(ymd(calMonth));
+    } catch (err) {
+      console.error(err);
+      $("status").textContent = "Couldn't load that month, see the console";
+    }
+    renderCalendar();
   }
 
   // ---- render: week table -------------------------------------------------
@@ -439,11 +600,13 @@
   // ---- orchestration ------------------------------------------------------
 
   function renderAll() {
+    renderInsight();
     renderStats();
     renderLanes();
     renderChips();
     renderChart();
     renderDetail();
+    renderCalendar();
     renderWeek();
   }
 
@@ -454,6 +617,7 @@
     renderChips();
     renderChart();
     renderDetail();
+    renderCalendar();
     renderWeek();
   }
 
@@ -472,7 +636,9 @@
     const btn = $("refresh");
     btn.classList.add("spin");
     try {
-      index(await fetchRows());
+      const from = defaultFrom();
+      merge(await fetchRange(from, ymd(dayOffset(0))));
+      if (!loadedFrom || from < loadedFrom) loadedFrom = from;
       renderAll();
       $("status").textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
       if (!settled) {
@@ -515,17 +681,33 @@
   chart.addEventListener("pointerleave", () => setHover(null));
   window.addEventListener("resize", () => setHover(hoverDay));
 
+  $("cal").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-day]");
+    if (!b) return;
+    calPick = calPick === b.dataset.day ? null : b.dataset.day;
+    renderCalendar();
+    const i = chartDays.indexOf(calPick);
+    setHover(i >= 0 ? i : null);
+  });
+  $("cal-prev").addEventListener("click", () => moveMonth(-1));
+  $("cal-next").addEventListener("click", () => moveMonth(1));
+  document.addEventListener("keydown", (e) => {
+    if (e.target.closest("input, textarea")) return;
+    if (e.key === "ArrowLeft") moveMonth(-1);
+    if (e.key === "ArrowRight") moveMonth(1);
+  });
+
   $("refresh").addEventListener("click", refresh);
 
   // ---- boot ---------------------------------------------------------------
 
   document.title = cfg.title || "FitCheck";
   $("title").textContent = cfg.title || "FitCheck";
-  $("subtitle").textContent = new Date().toLocaleDateString(undefined, {
-    weekday: "long", month: "long", day: "numeric",
-  });
+  $("subtitle").textContent = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
   $("demo-note").hidden = !DEMO;
 
   refresh();
   setInterval(refresh, REFRESH_MS);
+  // Keep "min ago" labels and the pace marker moving between refreshes.
+  setInterval(() => { if (settled) renderLanes(); }, TICK_MS);
 })();

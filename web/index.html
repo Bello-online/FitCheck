@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FitCheck</title>
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="light dark">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -16,6 +16,7 @@
       <div>
         <h1 id="title">FitCheck</h1>
         <p class="sub" id="subtitle">Today</p>
+        <p class="insight" id="insight" hidden></p>
       </div>
       <div class="top-right">
         <p class="meta" id="status">Loading</p>
@@ -44,78 +45,99 @@
     </section>
 
     <div class="grid">
-    <section class="card" aria-label="Ranking">
-      <div class="card-head">
-        <div class="seg" role="tablist" aria-label="Range">
-          <button type="button" role="tab" class="on" aria-selected="true" data-range="today">Today</button>
-          <button type="button" role="tab" aria-selected="false" data-range="week">This week</button>
-          <button type="button" role="tab" aria-selected="false" data-range="month">This month</button>
+      <section class="card" aria-label="Ranking">
+        <div class="card-head">
+          <div class="seg" role="tablist" aria-label="Range">
+            <button type="button" role="tab" class="on" aria-selected="true" data-range="today">Today</button>
+            <button type="button" role="tab" aria-selected="false" data-range="week">This week</button>
+            <button type="button" role="tab" aria-selected="false" data-range="month">This month</button>
+          </div>
+          <span class="hint">
+            <span id="pace-wrap" hidden><span class="pace-key" aria-hidden="true"></span><span id="pace-hint"></span></span>
+            <span><span class="finish-key" aria-hidden="true"></span><span id="goal-hint"></span></span>
+          </span>
         </div>
-        <span class="hint"><span class="finish-key" aria-hidden="true"></span><span id="goal-hint"></span></span>
-      </div>
-      <ol class="lanes" id="lanes"></ol>
-      <div class="empty" id="lanes-empty" hidden>
-        <p class="empty-title" id="lanes-empty-title">Nothing logged yet today</p>
-        <p class="empty-sub">Each phone sends its count through the day</p>
-      </div>
-    </section>
+        <ol class="lanes" id="lanes"></ol>
+        <div class="empty" id="lanes-empty" hidden>
+          <p class="empty-title" id="lanes-empty-title">Nothing logged yet today</p>
+          <p class="empty-sub">Each phone sends its count through the day</p>
+        </div>
+      </section>
 
-    <section class="card" aria-labelledby="trend-h">
-      <div class="card-head">
-        <h2 id="trend-h">Last 14 days</h2>
-        <span class="hint" id="chart-hint">Tap a name to follow one person</span>
-      </div>
-      <div class="chips" id="chips"></div>
-      <div class="chart-wrap">
-        <svg id="chart" viewBox="0 0 640 300" role="img" aria-label="Daily steps per person over the last 14 days"></svg>
-        <div class="tip" id="tip" hidden></div>
-      </div>
-      <div class="empty" id="chart-empty" hidden>
-        <p class="empty-title">Nothing logged in the last 14 days</p>
-      </div>
-      <div class="detail" id="detail" hidden>
-        <div class="detail-head">
-          <span class="detail-name" id="detail-name"></span>
-          <button type="button" class="text-btn" id="detail-clear">Clear</button>
+      <section class="card" aria-labelledby="trend-h">
+        <div class="card-head">
+          <h2 id="trend-h">Last 14 days</h2>
+          <span class="hint" id="chart-hint">Tap a name to follow one person</span>
         </div>
-        <div class="detail-grid">
-          <div class="stat small">
-            <span class="stat-label">Average a day</span>
-            <span class="stat-figure" id="d-avg">0</span>
+        <div class="chips" id="chips"></div>
+        <div class="chart-wrap">
+          <svg id="chart" viewBox="0 0 640 300" role="img" aria-label="Daily steps per person over the last 14 days"></svg>
+          <div class="tip" id="tip" hidden></div>
+        </div>
+        <div class="empty" id="chart-empty" hidden>
+          <p class="empty-title">Nothing logged in the last 14 days</p>
+        </div>
+        <div class="detail" id="detail" hidden>
+          <div class="detail-head">
+            <span class="detail-name" id="detail-name"></span>
+            <button type="button" class="text-btn" id="detail-clear">Clear</button>
           </div>
-          <div class="stat small">
-            <span class="stat-label">Best day</span>
-            <span class="stat-figure" id="d-best">0</span>
-            <span class="stat-sub" id="d-best-sub"></span>
-          </div>
-          <div class="stat small">
-            <span class="stat-label">Days at goal</span>
-            <span class="stat-figure" id="d-goal">0</span>
-          </div>
-          <div class="stat small">
-            <span class="stat-label">Current streak</span>
-            <span class="stat-figure" id="d-streak">0</span>
+          <div class="detail-grid">
+            <div class="stat small">
+              <span class="stat-label">Average a day</span>
+              <span class="stat-figure" id="d-avg">0</span>
+            </div>
+            <div class="stat small">
+              <span class="stat-label">Best day</span>
+              <span class="stat-figure" id="d-best">0</span>
+              <span class="stat-sub" id="d-best-sub"></span>
+            </div>
+            <div class="stat small">
+              <span class="stat-label">Days at goal</span>
+              <span class="stat-figure" id="d-goal">0</span>
+            </div>
+            <div class="stat small">
+              <span class="stat-label">Current streak</span>
+              <span class="stat-figure" id="d-streak">0</span>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+
+      <section class="card" aria-labelledby="cal-h">
+        <div class="card-head">
+          <div class="cal-nav">
+            <button class="icon-btn" id="cal-prev" type="button" aria-label="Previous month" title="Previous month">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <h2 id="cal-h"><span id="cal-title">Calendar</span></h2>
+            <button class="icon-btn" id="cal-next" type="button" aria-label="Next month" title="Next month">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+          <span class="hint" id="cal-hint">Everyone</span>
+        </div>
+        <div class="cal-head" id="cal-head" aria-hidden="true"></div>
+        <div class="cal" id="cal" role="group" aria-label="Days of the month"></div>
+        <p class="cal-note" id="cal-note"></p>
+      </section>
+
+      <section class="card" aria-labelledby="week-h">
+        <div class="card-head">
+          <h2 id="week-h">Last 7 days</h2>
+          <span class="hint">By weekly total</span>
+        </div>
+        <div class="table-scroll" tabindex="0">
+          <table class="week" id="week">
+            <thead><tr id="week-head"></tr></thead>
+            <tbody id="week-body"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="week-empty" hidden>
+          <p class="empty-title">Nothing logged this week</p>
+        </div>
+      </section>
     </div>
-
-    <section class="card" aria-labelledby="week-h">
-      <div class="card-head">
-        <h2 id="week-h">Last 7 days</h2>
-        <span class="hint">By weekly total</span>
-      </div>
-      <div class="table-scroll" tabindex="0">
-        <table class="week" id="week">
-          <thead><tr id="week-head"></tr></thead>
-          <tbody id="week-body"></tbody>
-        </table>
-      </div>
-      <div class="empty" id="week-empty" hidden>
-        <p class="empty-title">Nothing logged this week</p>
-      </div>
-    </section>
 
     <footer class="foot">
       <span id="demo-note" hidden>Demo data, set <code>demo: false</code> in <code>config.js</code> to go live</span>
