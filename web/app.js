@@ -256,7 +256,7 @@
     $("chart-hint").textContent = selected ? `Following ${selected}` : "Tap a name to follow one person";
   }
 
-  const C = { W: 640, H: 240, L: 48, R: 12, T: 12, B: 28 };
+  const C = { W: 640, H: 300, L: 48, R: 12, T: 12, B: 28 };
 
   function smooth(pts) {
     if (pts.length === 0) return "";

@@ -42,9 +42,26 @@ button {
 }
 
 .wrap {
-  max-width: 720px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 40px 24px 64px;
+  padding: 40px 32px 64px;
+}
+
+/* Ranking and trend side by side on wide screens, stacked below 960 */
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.grid > .card { margin-bottom: 0; }
+
+@media (min-width: 960px) {
+  .grid {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+  }
 }
 
 /* Header */
@@ -600,6 +617,10 @@ code {
 @media (prefers-reduced-motion: reduce) {
   .lane, .stats > .stat, .week tbody tr { animation: none; }
   .fill, .finish, .icon-btn svg { transition: none; }
+}
+
+@media (max-width: 760px) {
+  .wrap { padding: 32px 20px 56px; }
 }
 
 @media (max-width: 560px) {
