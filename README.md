@@ -1,8 +1,8 @@
 # FitCheck
 
 A step leaderboard for a group of friends. Each person's iPhone runs an Apple
-Shortcut through the day that reads their step count from Health and posts it to a
-Cloudflare Worker. The same Worker stores the numbers in a D1 database and
+Shortcut through the day that reads their daily step totals from Health and posts
+them to a Cloudflare Worker. The same Worker stores the numbers in a D1 database and
 serves the webpage.
 
 The page shows a summary row (group total today, how many are past the goal,
@@ -91,7 +91,8 @@ Only needed on a new machine or a new Cloudflare account.
 1. `npm install`
 2. `npx wrangler login` (opens a browser to approve)
 3. `npm run db:create`, then paste the printed `database_id` into
-   `wrangler.jsonc`
+   `wrangler.jsonc`, and set `account_id` there to the account it was created
+   in (needed when a login can see more than one account)
 4. `npm run db:init` to create the tables
 5. `npx wrangler secret put ADMIN_SECRET` and type a long random password
 6. `npm run deploy`
@@ -101,8 +102,18 @@ page of the Cloudflare dashboard before step 6.
 
 ## Notes
 
-- Re-submitting the same day overwrites it, so running the Shortcut several
-  times a day is fine and keeps the board current.
+- Each run of the Shortcut sends every day since its start date as
+  `date,steps` lines, so running it several times a day is fine, and a day's
+  late steps are picked up by the next run. A re-sent day overwrites the
+  stored one, except that a 0 never replaces a count already there.
+- The server keeps nothing before `START_DATE` in `wrangler.jsonc`
+  (`YYYY-MM-DD`; empty means the last 60 days). Change it and
+  `npm run deploy`. `GET /api/config` returns it.
+- `/submit` also still accepts the older one-day body `{ token, day, steps }`,
+  so phones on the old Shortcut keep working.
+- Workers Logs are on (`observability` in `wrangler.jsonc`): errors and any
+  `console.log` show in the Cloudflare dashboard under Workers & Pages →
+  fitcheck → Logs. `npx wrangler tail fitcheck` streams them live.
 - The day is whatever the phone says it is, so friends in different time zones
   each log their own local day.
 - Fitbit doesn't sync into Apple Health by itself. See the end of

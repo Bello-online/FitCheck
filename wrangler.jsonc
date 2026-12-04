@@ -1,6 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "fitcheck",
+  // The Cloudflare account that holds this Worker and its D1 database.
+  "account_id": "a879b6d06284b72064d183426b2a3e58",
   "main": "worker/index.js",
   "compatibility_date": "2025-06-01",
 
@@ -18,7 +20,20 @@
       "database_name": "fitcheck",
       "database_id": "45f2d964-7130-49cb-8e2a-16535614ba76"
     }
-  ]
+  ],
+
+  // START_DATE: the first day the board counts (YYYY-MM-DD). The Shortcut
+  // reads it from /api/config and sends every day from then on. Empty means
+  // the last 60 days.
+  "vars": {
+    "START_DATE": ""
+  },
+
+  // Keeps console.log output in the dashboard (Workers & Pages -> fitcheck
+  // -> Logs) for a few days, so background Shortcut runs can be looked at later.
+  "observability": {
+    "enabled": true
+  }
 
   // ADMIN_SECRET is a secret, not a var: `npx wrangler secret put ADMIN_SECRET`
   // For local dev it lives in .dev.vars (gitignored).

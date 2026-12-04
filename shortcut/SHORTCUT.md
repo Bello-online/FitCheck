@@ -9,6 +9,9 @@ The finished shortcut is shared here:
 
 <https://www.icloud.com/shortcuts/3d95d37896674c3dbce337c1772881f5>
 
+That link is still the older version, which sends only today's total. It
+keeps working; it gets replaced once the version below is shared.
+
 Open it on the iPhone, tap **Add Shortcut**, then run it once. The first run
 asks for a **Token**: paste the one you were sent. The shortcut stores it on
 the phone and never asks again. iOS then asks for Health access to Steps: tap
@@ -18,63 +21,107 @@ The stored-token actions it uses need a recent iOS. If the link won't add on
 an older phone, build it by hand from the recipe below instead, with the
 token pasted into a Text action at the top.
 
+## What it sends
+
+Every run sends the token and one line per day, `date,steps`, for every day
+from the shortcut's start date up to today:
+
+```json
+{ "token": "…", "data": "2026-12-01,3459\n2026-12-02,7922\n2026-12-03,7496" }
+```
+
+Sending the whole history each time, instead of only today's sum, means:
+
+- Steps taken after the last run of a day still get counted: the next run,
+  the next morning, sends that day again with its final total.
+- Apple Watch steps that reach the iPhone late are picked up the same way.
+- A run that can't read Health (the phone was locked) sends an empty `data`
+  and changes nothing, instead of posting 0.
+
+Re-sending a day overwrites it, except that a 0 never replaces a count
+already stored. Days before the board's `START_DATE` (in `wrangler.jsonc`) are
+skipped, so the shortcut's own start date can be earlier without harm. A line
+that isn't exactly `YYYY-MM-DD,number` is skipped and counted in the reply as
+`skipped_malformed`.
+
 ## Actions, in order (if building it by hand)
 
 Open the Shortcuts app → `+` → name it **Send Steps**. Add these actions:
 
-1. **Text**
-   Paste your personal token (the one the admin endpoint returned, see the
-   README). Rename the output variable to `Token` (tap the variable → Rename).
-   The shared version instead keeps the token in on-device storage and asks
-   for it on first run, which is nicer to share. Either works.
+1. **The token.** The shared version does this with stored content, so it
+   asks once:
+   - **Get Stored Content** for key `fitcheck_token`
+   - **If** Stored Content **has any value** → **Get Variable** Stored Content
+   - **Otherwise** → **Ask for Input** with prompt `Token`, then **Set Stored
+     Content** `fitcheck_token` to Provided Input, then **Get Variable**
+     Provided Input
+   - **End If**. Its output, **If Result**, is the token.
+
+   Building it for yourself, a single **Text** action holding your token
+   does the same job.
 
 2. **Find Health Samples**
    - Type: **Steps**
-   - Add filter: **Start Date** → **is today**
+   - Add filter: **Start Date** → **is after** → a date at **12:00 AM**, the
+     day before the first day you want sent (for example the board's start).
+     Use a time of midnight: a day's total starts at midnight, so a later
+     time leaves that whole day out.
    - Tap the ▸ to expand options, then set **Group By: Day**
-     (Grouping is what makes Health de-duplicate iPhone and Apple Watch
-     counts. Without it the sum is roughly double.)
-   - Sort by: none, Limit: off
+     (Grouping gives one sample per day and makes Health de-duplicate iPhone
+     and Apple Watch counts. Without it steps are counted about twice and
+     each day turns into hundreds of small samples.)
+   - Sort by: **Start Date**, **Oldest First**. Limit: off.
+   - No **Source** filter. Filtering to one device (say, an Apple Watch)
+     leaves out the steps counted by the other, and on anyone else's phone
+     it matches nothing at all.
 
-3. **Calculate Statistics**
-   - Operation: **Sum**
-   - Input: the **Health Samples** from step 2
-   Rename the output variable to `Steps`.
+3. **Repeat with Each** item in **Health Samples**. Inside the repeat:
+   1. **Format Date**
+      - Date: **Repeat Item**, then tap it and choose **Start Date**.
+        This matters: a bare Repeat Item formats as two dates, its start and
+        its end, on two lines. The count then lands on the end date, which
+        for a day whose last steps ran past midnight is the next day.
+      - Date Format: **ISO 8601**, **Include ISO 8601 Time** off. This writes
+        `2026-12-04` whatever calendar the phone uses; a Custom `yyyy-MM-dd`
+        can come out as a Buddhist or Japanese year on phones set to those
+        calendars.
+   2. **Get Details of Health Sample** → **Value** of **Repeat Item**
+   3. **Text**: `Formatted Date`, a comma, `Value`, nothing else, so each
+      line reads like `2026-12-02,7922`.
 
-4. **Format Date**
-   - Date: **Current Date**
-   - Date Format: **Custom**
-   - Format String: `yyyy-MM-dd`
-   Rename the output variable to `Day`.
+   **End Repeat**
+
+4. **Combine Text**
+   - Input: **Repeat Results**
+   - Combine with: **New Lines**
 
 5. **Get Contents of URL**
    - URL: `https://fitcheck.bello-online.workers.dev/submit`
      (your deployed Worker URL plus `/submit`)
    - Tap ▸ to expand.
    - Method: **POST**
-   - Headers: add one
-     | Key            | Value              |
-     |----------------|--------------------|
-     | `Content-Type` | `application/json` |
-   - Request Body: **JSON**, add three fields:
-     | Key     | Type   | Value            |
-     |---------|--------|------------------|
-     | `token` | Text   | `Token` variable |
-     | `day`   | Text   | `Day` variable   |
-     | `steps` | Number | `Steps` variable |
+   - Request Body: **JSON**, add two fields:
+     | Key     | Type | Value                        |
+     |---------|------|------------------------------|
+     | `token` | Text | the token from step 1        |
+     | `data`  | Text | **Combined Text** from step 4 |
 
-6. (Optional) **Show Notification** with text `Sent Steps steps` so a manual
-   run gives feedback.
+6. (Optional) **Show Notification** with **Contents of URL** so a manual run
+   shows the reply: how many days were saved, how many were skipped, and the
+   numbers received.
 
 Run it once by tapping ▶. The first run asks for Health access to Steps:
-tap **Allow**. Open the webpage and the number should be there.
+tap **Allow**. Open the webpage and the numbers should be there, including
+earlier days back to the start date.
 
-Shortcuts sets the JSON content type itself when the body is JSON, so the
-header in step 5 is optional.
+If it errors with `unknown token`, the token doesn't match a member. Any
+other 4xx means a URL or field is off; the response body says which (for
+example a date that doesn't exist, or a step count with a decimal point). If
+the reply shows `saved: 0` with the phone unlocked, check the Find Health
+Samples filters.
 
-If it errors with `unknown token`, the token in step 1 doesn't match a
-member. Any other 4xx means the URL or a field name is off; the response
-body says which.
+Older copies of the shortcut that send `{ token, day, steps }` for today
+still work, so friends can switch over whenever they update.
 
 ## Automate it
 
@@ -102,17 +149,20 @@ Notify When Run off -> pick **Send Steps**.
 
 This locks in the day's number even if you never touch the phone late.
 
-Re-submitting a day overwrites it, so the board always shows the latest
-count, and the "x min ago" label next to each name shows how fresh it is.
+Each run re-sends every day, so the board always shows the latest counts,
+and the "x min ago" label next to each name shows how fresh they are. Steps
+after the 11:55 PM run are still counted: the first run the next day sends
+yesterday's final total.
 
 If you'd rather not tie it to an app, add a handful of Time of Day
 automations instead, for example 9 AM, 12 PM, 3 PM, 6 PM, 9 PM and 11:55 PM.
 Each one is 15 seconds to set up.
 
-A trigger that fires while the phone is locked still runs, as long as the
-phone has been unlocked at least once since it last restarted. If a run
-happens before any steps are logged (right after midnight), it posts 0 for
-the new day, which is correct.
+A trigger that fires while the phone is locked still runs, but iOS may not
+let it read Health until the phone is unlocked. Such a run sends an empty
+`data` and changes nothing; the next run after unlocking catches up. Right after
+midnight there is no sample for the new day yet, so the new day simply shows
+as not logged until the first steps.
 
 ## Fitbit users
 
