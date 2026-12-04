@@ -130,43 +130,63 @@ still work, so friends can switch over whenever they update.
 ## Automate it
 
 The board should update through the day. Shortcuts has no "every hour"
-repeat (Time of Day only offers Daily, Weekly, Monthly), so use two
-automations that together behave like hourly updates:
+repeat, so instead hang the shortcut on things you do anyway. Every
+automation below is set up the same way: Shortcuts app -> **Automation** tab
+-> `+` -> pick the trigger -> **Run Immediately**, **Notify When Run** off ->
+pick the shortcut (**Submit Steps with Stored Token**, or **Send Steps** if you
+built it by hand) -> Done.
 
-**1. App trigger, for updates all day**
+Each run sends the last 7 days, so how often it runs only decides how fresh
+today's number is. Nothing is lost between runs: a late walk is picked up by
+the next run, even the next morning.
 
-Shortcuts app -> **Automation** tab -> `+` -> **App**.
+### The main one: closing apps you use all day
 
-- Choose an app you open many times a day, such as Messages, Safari or
-  Instagram. Tick **Is Closed**, untick Is Opened.
-- Choose **Run Immediately** and turn off **Notify When Run**.
-- Next -> pick the shortcut (**Submit Steps with Stored Token**, or **Send Steps** if you built it by hand) -> Done.
+**App** -> **Choose** -> select several apps you open many times a day
+(Messages, WhatsApp, Instagram, Safari, Mail, Maps, Music...). One automation
+can watch many apps. Tick **Is Closed**, untick Is Opened.
 
-Each time that app is closed, the shortcut posts the current count in the
-background. On a normal day that is many updates, and none when the phone is
-idle, which is fine because the count isn't changing then.
+This is the best trigger by far. It fires dozens of times a day, always while
+the phone is unlocked (so Health can be read), and mostly while you are up
+and about, which is when the count changes. **Is Closed** runs as you leave
+the app, so it never slows down opening one.
 
-**2. Time trigger, for the final total**
+### Good additions
 
-`+` -> **Time of Day** -> **11:55 PM**, Repeat **Daily**, **Run Immediately**,
-Notify When Run off -> pick the same shortcut.
+- **Apple Watch Workout** -> **Ends**: sends right after a walk or run started
+  on the Watch.
+- **Wi-Fi** -> joins / leaves your home network: fires around leaving and
+  getting home, with no location permission needed.
+- **Leave** / **Arrive** (home, work): about the same moments as Wi-Fi. It needs
+  location access for Shortcuts, but it is not a battery drain: iOS watches for
+  crossing a ~100-200 m boundary using cell and Wi-Fi signals it tracks anyway,
+  not continuous GPS, and the location never leaves the phone. It can fire a
+  few minutes late, which doesn't matter here. On older iOS versions location
+  automations ask for a tap before running.
+- **Charger** -> **Is Disconnected**: a run first thing in the morning.
+- **Time of Day**, for example 11:55 PM daily, keeps the board current before
+  midnight. Optional now: if the phone is locked at that hour the run may
+  read nothing, and the next morning's first run sends the final total anyway.
 
-This locks in the day's number even if you never touch the phone late.
+### What doesn't work, or isn't needed
 
-Each run re-sends every day, so the board always shows the latest counts,
-and the "x min ago" label next to each name shows how fresh they are. Steps
-after the 11:55 PM run are still counted: the first run the next day sends
-yesterday's final total.
+- There is no hourly or "every N minutes" trigger. A handful of Time of Day
+  automations (9 AM, 12 PM, 3 PM, 6 PM, 9 PM) is the closest, but they often
+  fire with the phone locked, so app triggers do better.
+- A run while the phone is locked may not be allowed to read Health. It then
+  sends an empty `data` and changes nothing; the next run after unlocking
+  catches up.
+- Running often is fine: each run is one small request that overwrites the
+  same 7 days, with no rate limit and no noticeable battery cost.
+- Low Power Mode and Focus modes can delay or skip background runs. The
+  next app close makes up for it.
+- Right after midnight there is no sample for the new day yet, so the new day
+  shows as not logged until the first steps.
 
-If you'd rather not tie it to an app, add a handful of Time of Day
-automations instead, for example 9 AM, 12 PM, 3 PM, 6 PM, 9 PM and 11:55 PM.
-Each one is 15 seconds to set up.
-
-A trigger that fires while the phone is locked still runs, but iOS may not
-let it read Health until the phone is unlocked. Such a run sends an empty
-`data` and changes nothing; the next run after unlocking catches up. Right after
-midnight there is no sample for the new day yet, so the new day simply shows
-as not logged until the first steps.
+If the board stops updating for someone, open the shortcut and tap ▶ with
+the phone unlocked. An error there says what is wrong. If the manual run
+updates the board, the shortcut is fine: check that the automations are
+still on and set to Run Immediately.
 
 ## Fitbit users
 
