@@ -1,6 +1,6 @@
 # The "Send Steps" Shortcut
 
-Each friend adds this once on their iPhone and sets it to run hourly. After
+Each friend adds this once on their iPhone and sets it to run on its own. After
 that it posts their step count to the leaderboard without them touching it.
 
 ## Get it
@@ -76,32 +76,43 @@ If it errors with `unknown token`, the token in step 1 doesn't match a
 member. Any other 4xx means the URL or a field name is off; the response
 body says which.
 
-## Automate it: hourly
+## Automate it
 
-Steps should reach the board every hour. Shortcuts has no "every hour"
-trigger, so you create one **Time of Day** automation per hour. Each one
-takes about 15 seconds; the whole set is a one-time 5 minute job.
+The board should update through the day. Shortcuts has no "every hour"
+repeat (Time of Day only offers Daily, Weekly, Monthly), so use two
+automations that together behave like hourly updates:
 
-Shortcuts app -> **Automation** tab -> `+` -> **Time of Day**:
+**1. App trigger, for updates all day**
 
-- Time: the hour (7:00 AM first), Repeat: **Daily**
-- Choose **Run Immediately** (not "Run After Confirmation") so it fires
-  without a prompt. Turn off **Notify When Run** so it stays silent.
+Shortcuts app -> **Automation** tab -> `+` -> **App**.
+
+- Choose an app you open many times a day, such as Messages, Safari or
+  Instagram. Tick **Is Closed**, untick Is Opened.
+- Choose **Run Immediately** and turn off **Notify When Run**.
 - Next -> pick **Send Steps** -> Done.
 
-Repeat for every hour you're normally awake and moving, for example 7 AM
-through 11 PM on the hour, plus one at **11:55 PM** to catch the final
-total for the day. Re-submitting a day overwrites it, so the board just
-shows the latest number, and the "x min ago" label next to each name shows
-how fresh it is.
+Each time that app is closed, the shortcut posts the current count in the
+background. On a normal day that is many updates, and none when the phone is
+idle, which is fine because the count isn't changing then.
+
+**2. Time trigger, for the final total**
+
+`+` -> **Time of Day** -> **11:55 PM**, Repeat **Daily**, **Run Immediately**,
+Notify When Run off -> pick **Send Steps**.
+
+This locks in the day's number even if you never touch the phone late.
+
+Re-submitting a day overwrites it, so the board always shows the latest
+count, and the "x min ago" label next to each name shows how fresh it is.
+
+If you'd rather not tie it to an app, add a handful of Time of Day
+automations instead, for example 9 AM, 12 PM, 3 PM, 6 PM, 9 PM and 11:55 PM.
+Each one is 15 seconds to set up.
 
 A trigger that fires while the phone is locked still runs, as long as the
 phone has been unlocked at least once since it last restarted. If a run
 happens before any steps are logged (right after midnight), it posts 0 for
 the new day, which is correct.
-
-If 17 automations feels like too many, every 2 hours works the same way
-with half the taps.
 
 ## Fitbit users
 

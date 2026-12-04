@@ -1,7 +1,7 @@
 # FitCheck
 
 A step leaderboard for a group of friends. Each person's iPhone runs an Apple
-Shortcut every hour that reads their step count from Health and posts it to a
+Shortcut through the day that reads their step count from Health and posts it to a
 Cloudflare Worker. The same Worker stores the numbers in a D1 database and
 serves the webpage that shows today's ranking and the last 7 days.
 
@@ -53,7 +53,7 @@ old TLS versions that Cloudflare rejects.
 
 Then send each friend the shortcut link from `shortcut/SHORTCUT.md` and their
 token. The shortcut asks for the token on its first run and stores it on the
-phone. They set up the hourly automations themselves.
+phone. They set up the two automations themselves.
 
 ## Making changes
 
