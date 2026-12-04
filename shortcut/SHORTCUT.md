@@ -35,8 +35,8 @@ Sending the whole history each time, instead of only today's sum, means:
 - Steps taken after the last run of a day still get counted: the next run,
   the next morning, sends that day again with its final total.
 - Apple Watch steps that reach the iPhone late are picked up the same way.
-- A run that can't read Health (the phone was locked) sends an empty `data`
-  and changes nothing, instead of posting 0.
+- A run that can't read Health (the phone was locked) stops with an error
+  before sending anything, so nothing is overwritten with 0.
 
 Re-sending a day overwrites it, except that a 0 never replaces a count
 already stored. Days before the board's `START_DATE` (in `wrangler.jsonc`) are
@@ -151,31 +151,39 @@ the phone is unlocked (so Health can be read), and mostly while you are up
 and about, which is when the count changes. **Is Closed** runs as you leave
 the app, so it never slows down opening one.
 
-### Good additions
+### Locked phone: the catch with every other trigger
 
-- **Apple Watch Workout** -> **Ends**: sends right after a walk or run started
-  on the Watch.
-- **Wi-Fi** -> joins / leaves your home network: fires around leaving and
-  getting home, with no location permission needed.
-- **Leave** / **Arrive** (home, work): about the same moments as Wi-Fi. It needs
-  location access for Shortcuts, but it is not a battery drain: iOS watches for
-  crossing a ~100-200 m boundary using cell and Wi-Fi signals it tracks anyway,
-  not continuous GPS, and the location never leaves the phone. It can fire a
-  few minutes late, which doesn't matter here. On older iOS versions location
-  automations ask for a tap before running.
-- **Charger** -> **Is Disconnected**: a run first thing in the morning.
-- **Time of Day**, for example 11:55 PM daily, keeps the board current before
-  midnight. Optional now: if the phone is locked at that hour the run may
-  read nothing, and the next morning's first run sends the final total anyway.
+iOS encrypts Health data while the phone is locked. A run that fires then
+can't read steps: it stops at Find Health Samples with the notification
+**"Protected health data is inaccessible"** and sends nothing. No harm is done
+(nothing is overwritten, and the next unlocked run sends the last 7 days),
+but the error banner shows up every time, and Shortcuts has no way to catch
+or hide it.
+
+So the app trigger is the one to rely on. Triggers that usually fire with the
+phone locked or in a pocket mostly produce that error instead of an update:
+
+- **Charger** -> **Is Disconnected**: you usually unplug before unlocking.
+- **Time of Day**: often fires while the phone sits locked.
+- **Wi-Fi** joins / leaves, **Leave** / **Arrive**: the phone is usually in a
+  pocket. (Leave / Arrive needs location access but isn't a battery drain:
+  iOS watches for crossing a ~100-200 m boundary using cell and Wi-Fi signals
+  it tracks anyway, not continuous GPS, and the location never leaves the
+  phone.)
+- **Apple Watch Workout** -> **Ends**: works only if the phone happens to be
+  unlocked, or was locked very recently, when the workout ends.
+
+Add one of these only if the occasional error banner doesn't bother you. If
+iOS asks "Run Submit Steps…?" when the trigger fires, that automation is set
+to Ask Before Running; switch it to **Run Immediately**.
 
 ### What doesn't work, or isn't needed
 
 - There is no hourly or "every N minutes" trigger. A handful of Time of Day
-  automations (9 AM, 12 PM, 3 PM, 6 PM, 9 PM) is the closest, but they often
-  fire with the phone locked, so app triggers do better.
-- A run while the phone is locked may not be allowed to read Health. It then
-  sends an empty `data` and changes nothing; the next run after unlocking
-  catches up.
+  automations (9 AM, 12 PM, 3 PM, 6 PM, 9 PM) is the closest, but they hit
+  the locked-phone error whenever the phone is locked at that time.
+- An 11:55 PM run isn't needed for the final total: the next morning's first
+  run sends yesterday's full count.
 - Running often is fine: each run is one small request that overwrites the
   same 7 days, with no rate limit and no noticeable battery cost.
 - Low Power Mode and Focus modes can delay or skip background runs. The
@@ -184,7 +192,9 @@ the app, so it never slows down opening one.
   shows as not logged until the first steps.
 
 If the board stops updating for someone, open the shortcut and tap ▶ with
-the phone unlocked. An error there says what is wrong. If the manual run
+the phone unlocked. An error there says what is wrong ("Protected health
+data is inaccessible" means the phone was locked; that's expected for locked
+runs and not a fault). If the manual run
 updates the board, the shortcut is fine: check that the automations are
 still on and set to Run Immediately.
 
