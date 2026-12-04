@@ -51,9 +51,9 @@ curl.exe -X DELETE https://fitcheck.bello-online.workers.dev/admin/members/THEIR
 Use `curl.exe`, not `Invoke-RestMethod`: Windows PowerShell 5.1 defaults to
 old TLS versions that Cloudflare rejects.
 
-Then each friend follows `shortcut/SHORTCUT.md`. Build the Shortcut yourself
-first, test it, then share it as an iCloud link; each friend swaps in their own
-token and sets up the hourly automations.
+Then send each friend the shortcut link from `shortcut/SHORTCUT.md` and their
+token. The shortcut asks for the token on its first run and stores it on the
+phone. They set up the hourly automations themselves.
 
 ## Making changes
 

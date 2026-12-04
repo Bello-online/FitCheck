@@ -1,19 +1,32 @@
 # The "Send Steps" Shortcut
 
-Each friend builds this once on their iPhone (about 3 minutes), pastes in
-their token, and sets it to run automatically. After that it posts their
-step count to the leaderboard every hour without them touching it.
+Each friend adds this once on their iPhone and sets it to run hourly. After
+that it posts their step count to the leaderboard without them touching it.
 
-Build it once yourself, then share it with friends as an iCloud link
-(Shortcut → ⋯ → Share). They only have to change the token in step 1.
+## Get it
 
-## Actions, in order
+The finished shortcut is shared here:
+
+<https://www.icloud.com/shortcuts/3d95d37896674c3dbce337c1772881f5>
+
+Open it on the iPhone, tap **Add Shortcut**, then run it once. The first run
+asks for a **Token**: paste the one you were sent. The shortcut stores it on
+the phone and never asks again. iOS then asks for Health access to Steps: tap
+**Allow**. Your name shows on the board a few seconds later.
+
+The stored-token actions it uses need a recent iOS. If the link won't add on
+an older phone, build it by hand from the recipe below instead, with the
+token pasted into a Text action at the top.
+
+## Actions, in order (if building it by hand)
 
 Open the Shortcuts app → `+` → name it **Send Steps**. Add these actions:
 
 1. **Text**
    Paste your personal token (the one the admin endpoint returned, see the
    README). Rename the output variable to `Token` (tap the variable → Rename).
+   The shared version instead keeps the token in on-device storage and asks
+   for it on first run, which is nicer to share. Either works.
 
 2. **Find Health Samples**
    - Type: **Steps**
@@ -55,6 +68,9 @@ Open the Shortcuts app → `+` → name it **Send Steps**. Add these actions:
 
 Run it once by tapping ▶. The first run asks for Health access to Steps:
 tap **Allow**. Open the webpage and the number should be there.
+
+Shortcuts sets the JSON content type itself when the body is JSON, so the
+header in step 5 is optional.
 
 If it errors with `unknown token`, the token in step 1 doesn't match a
 member. Any other 4xx means the URL or a field name is off; the response
