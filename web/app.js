@@ -5,6 +5,7 @@
   const GOAL = Number(cfg.dailyGoal) || 10000;
   const DAYS = 7;
   const REFRESH_MS = 5 * 60 * 1000;
+  let settled = false; // true after the first render, so refreshes don't replay the entrance
 
   const $ = (id) => document.getElementById(id);
   const pad = (n) => String(n).padStart(2, "0");
@@ -71,17 +72,28 @@
     $("today-empty").hidden = list.length > 0;
     $("goal-hint").textContent = `Goal ${fmt(GOAL)}`;
 
-    const scale = Math.max(GOAL, ...list.map((r) => r.steps));
+    // Leave room past the line so the finish never sits on the right edge.
+    const top = list.length ? list[0].steps : 0;
+    const scale = Math.max(GOAL * 1.15, top * 1.05);
+    const goalPct = ((GOAL / scale) * 100).toFixed(2);
+
     list.forEach((r, i) => {
       const li = document.createElement("li");
-      if (i === 0) li.classList.add("first");
-      const pct = Math.min(100, (r.steps / scale) * 100);
+      li.className = "lane" + (r.steps >= GOAL ? " crossed" : "");
+      const w = Math.min(1, r.steps / scale).toFixed(4);
       li.innerHTML = `
         <span class="rank">${i + 1}</span>
         <span class="name">${esc(r.name)}<small>${ago(r.updated_at)}</small></span>
         <span class="steps">${fmt(r.steps)}</span>
-        <span class="bar${r.steps >= GOAL ? " goal-hit" : ""}"><i style="width:${pct}%"></i></span>`;
+        <span class="track-wrap" style="--goal:${goalPct}%">
+          <span class="track"><i class="fill" style="--w:${settled ? w : 0}"></i></span>
+          <i class="finish" aria-hidden="true"></i>
+        </span>`;
       ol.appendChild(li);
+      if (!settled) {
+        const fill = li.querySelector(".fill");
+        requestAnimationFrame(() => requestAnimationFrame(() => fill.style.setProperty("--w", w)));
+      }
     });
   }
 
@@ -105,7 +117,7 @@
     head.innerHTML = `<th>Name</th>` +
       days.map((d) => {
         const dt = new Date(d + "T00:00:00");
-        const label = dt.toLocaleDateString(undefined, { weekday: "short" }).slice(0, 2);
+        const label = dt.toLocaleDateString(undefined, { weekday: "short" });
         return `<th class="${d === today ? "today" : ""}" title="${d}">${label}</th>`;
       }).join("") +
       `<th>Total</th>`;
@@ -139,9 +151,13 @@
       renderToday(rows);
       renderWeek(rows);
       $("status").textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+      if (!settled) {
+        settled = true;
+        setTimeout(() => document.body.classList.add("settled"), 600);
+      }
     } catch (err) {
       console.error(err);
-      $("status").textContent = "Couldn't load steps. Is the Worker running? See the console.";
+      $("status").textContent = "Couldn't load steps, see the console";
     }
   }
 

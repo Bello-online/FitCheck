@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FitCheck</title>
   <meta name="color-scheme" content="light">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,35 +17,40 @@
         <h1 id="title">FitCheck</h1>
         <p class="sub" id="subtitle">Today</p>
       </div>
-      <p class="meta" id="status">Loading…</p>
+      <p class="meta" id="status">Loading</p>
     </header>
 
     <section class="card" aria-labelledby="today-h">
       <div class="card-head">
         <h2 id="today-h">Today</h2>
-        <span class="hint" id="goal-hint"></span>
+        <span class="hint"><span class="finish-key" aria-hidden="true"></span><span id="goal-hint"></span></span>
       </div>
-      <ol class="ranking" id="today"></ol>
-      <p class="empty" id="today-empty" hidden>No steps logged yet today.</p>
+      <ol class="lanes" id="today"></ol>
+      <div class="empty" id="today-empty" hidden>
+        <p class="empty-title">Nothing logged yet today</p>
+        <p class="empty-sub">Each phone sends its count once an hour</p>
+      </div>
     </section>
 
     <section class="card" aria-labelledby="week-h">
       <div class="card-head">
         <h2 id="week-h">Last 7 days</h2>
-        <span class="hint">Sorted by weekly total</span>
+        <span class="hint">By weekly total</span>
       </div>
-      <div class="table-scroll">
+      <div class="table-scroll" tabindex="0">
         <table class="week" id="week">
           <thead><tr id="week-head"></tr></thead>
           <tbody id="week-body"></tbody>
         </table>
       </div>
-      <p class="empty" id="week-empty" hidden>Nothing logged this week.</p>
+      <div class="empty" id="week-empty" hidden>
+        <p class="empty-title">Nothing logged this week</p>
+      </div>
     </section>
 
     <footer class="foot">
-      <span id="demo-note" hidden>Showing demo data. Set <code>demo: false</code> in <code>config.js</code> to go live.</span>
-      <span id="refresh-note">Refreshes every 5 minutes.</span>
+      <span id="demo-note" hidden>Demo data, set <code>demo: false</code> in <code>config.js</code> to go live</span>
+      <span id="refresh-note">Refreshes every 5 minutes</span>
     </footer>
   </main>
 
