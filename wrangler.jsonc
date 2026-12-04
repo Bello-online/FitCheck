@@ -11,7 +11,7 @@
     "not_found_handling": "none"
   },
 
-  // Create with `npm run db:create`, then paste the id it prints here.
+  // Created with `npm run db:create`; the id below is this project's database.
   "d1_databases": [
     {
       "binding": "DB",

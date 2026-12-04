@@ -35,8 +35,8 @@ Open the Shortcuts app → `+` → name it **Send Steps**. Add these actions:
    Rename the output variable to `Day`.
 
 5. **Get Contents of URL**
-   - URL: `https://fitcheck.YOUR-SUBDOMAIN.workers.dev/submit`
-     (the URL `npm run deploy` prints, plus `/submit`)
+   - URL: `https://fitcheck.bello-online.workers.dev/submit`
+     (your deployed Worker URL plus `/submit`)
    - Tap ▸ to expand.
    - Method: **POST**
    - Headers: add one

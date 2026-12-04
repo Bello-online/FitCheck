@@ -7,6 +7,8 @@ serves the webpage that shows today's ranking and the last 7 days.
 
 One URL, no server to run, free on Cloudflare's free tier.
 
+**Live:** <https://fitcheck.bello-online.workers.dev>
+
 ```
 iPhone Shortcut --POST /submit--> Cloudflare Worker + D1 --GET /api/steps--> web page
                                         (also serves the page)
@@ -22,58 +24,13 @@ iPhone Shortcut --POST /submit--> Cloudflare Worker + D1 --GET /api/steps--> web
 | `web/`                  | The page: `index.html`, `app.js`, `style.css`, `config.js`  |
 | `shortcut/SHORTCUT.md`  | The Shortcut, action by action, plus the automation         |
 
-## Setup
+## Adding friends
 
-You need Node.js (already installed here) and a free Cloudflare account.
-
-### 1. Install and log in
-
-```powershell
-npm install
-```
+Each friend needs a token. Ask the Worker for one. The admin secret is in
+`.dev.vars` on the machine that deployed (that file is gitignored).
 
 ```powershell
-npx wrangler login
-```
-
-The second command opens a browser to approve access.
-
-### 2. Create the database
-
-```powershell
-npm run db:create
-```
-
-It prints a `database_id`. Paste it into `wrangler.jsonc` where it says
-`REPLACE-WITH-ID-FROM-db-create`. Then create the tables:
-
-```powershell
-npm run db:init
-```
-
-### 3. Set the admin secret
-
-This is the password you'll use to add friends. Pick something long.
-
-```powershell
-npx wrangler secret put ADMIN_SECRET
-```
-
-### 4. Deploy
-
-```powershell
-npm run deploy
-```
-
-It prints your URL, something like `https://fitcheck.yourname.workers.dev`.
-Open it: the page loads with "No steps logged yet today."
-
-### 5. Add your friends
-
-Each friend needs a token. Ask the Worker for one (replace the URL and secret):
-
-```powershell
-Invoke-RestMethod -Method Post -Uri "https://fitcheck.yourname.workers.dev/admin/members" -Headers @{ Authorization = "Bearer YOUR-ADMIN-SECRET" } -ContentType "application/json" -Body '{"name":"Ola"}'
+curl.exe -X POST https://fitcheck.bello-online.workers.dev/admin/members -H "Authorization: Bearer YOUR-ADMIN-SECRET" -H "Content-Type: application/json" -d "{\"name\":\"Ola\"}"
 ```
 
 It returns `{ name, token }`. Send each person their token privately; it's
@@ -82,34 +39,54 @@ the only thing that identifies them when their Shortcut posts steps.
 List everyone, with the last day they logged:
 
 ```powershell
-Invoke-RestMethod -Uri "https://fitcheck.yourname.workers.dev/admin/members" -Headers @{ Authorization = "Bearer YOUR-ADMIN-SECRET" }
+curl.exe https://fitcheck.bello-online.workers.dev/admin/members -H "Authorization: Bearer YOUR-ADMIN-SECRET"
 ```
 
 Remove someone (their history goes too):
 
 ```powershell
-Invoke-RestMethod -Method Delete -Uri "https://fitcheck.yourname.workers.dev/admin/members/THEIR-TOKEN" -Headers @{ Authorization = "Bearer YOUR-ADMIN-SECRET" }
+curl.exe -X DELETE https://fitcheck.bello-online.workers.dev/admin/members/THEIR-TOKEN -H "Authorization: Bearer YOUR-ADMIN-SECRET"
 ```
 
-### 6. Each friend's phone
+Use `curl.exe`, not `Invoke-RestMethod`: Windows PowerShell 5.1 defaults to
+old TLS versions that Cloudflare rejects.
 
-Follow `shortcut/SHORTCUT.md`. Build the Shortcut yourself first, test it,
-then share it as an iCloud link; each friend swaps in their own token and
-turns on the daily automation.
+Then each friend follows `shortcut/SHORTCUT.md`. Build the Shortcut yourself
+first, test it, then share it as an iCloud link; each friend swaps in their own
+token and turns on the daily automation.
 
-## Running it locally
+## Making changes
+
+Edit the page or the Worker, then:
 
 ```powershell
-npm run db:init:local
+npm run deploy
 ```
+
+To try changes locally first:
 
 ```powershell
 npm run dev
 ```
 
-That starts the Worker at <http://localhost:8787> with a local copy of the
-database. The admin secret for local runs is in `.dev.vars`. To just look at
-the layout with fake numbers, set `demo: true` in `web/config.js`.
+That serves everything at <http://localhost:8787> against a local copy of the
+database (create its tables once with `npm run db:init:local`). To look at the
+layout with fake numbers, set `demo: true` in `web/config.js`.
+
+## Setting up from scratch
+
+Only needed on a new machine or a new Cloudflare account.
+
+1. `npm install`
+2. `npx wrangler login` (opens a browser to approve)
+3. `npm run db:create`, then paste the printed `database_id` into
+   `wrangler.jsonc`
+4. `npm run db:init` to create the tables
+5. `npx wrangler secret put ADMIN_SECRET` and type a long random password
+6. `npm run deploy`
+
+If the account has no workers.dev subdomain yet, register one at the Workers
+page of the Cloudflare dashboard before step 6.
 
 ## Notes
 
@@ -117,7 +94,6 @@ the layout with fake numbers, set `demo: true` in `web/config.js`.
   times a day is fine and keeps the board current.
 - The day is whatever the phone says it is, so friends in different time zones
   each log their own local day.
-- Changing the page or Worker: edit, then `npm run deploy` again.
 - Fitbit doesn't sync into Apple Health by itself. See the end of
   `shortcut/SHORTCUT.md` for options.
 - The page refreshes itself every 5 minutes.
