@@ -8,7 +8,7 @@
 //          backend. Set it to false before deploying.
 window.FITCHECK = {
   apiBase: "",
-  dailyGoal: 10000,
+  dailyGoal: 12000,
   title: "FitCheck",
   demo: false,
 };
