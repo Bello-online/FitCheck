@@ -173,7 +173,12 @@ phone locked or in a pocket mostly produce that error instead of an update:
 - **Apple Watch Workout** -> **Ends**: works only if the phone happens to be
   unlocked, or was locked very recently, when the workout ends.
 
-Add one of these only if the occasional error banner doesn't bother you. If
+Add one of these only if the occasional error banner doesn't bother you.
+To keep one without the banner, turn off Shortcuts notifications: Settings ->
+**Notifications** -> **Shortcuts** -> **Allow Notifications** off. That also hides
+the "running your automation" banners, but it hides real errors too (a wrong
+token, the server down) and notifications from your other shortcuts, so test
+it once and only do it if the app trigger isn't enough. If
 iOS asks "Run Submit Steps…?" when the trigger fires, that automation is set
 to Ask Before Running; switch it to **Run Immediately**.
 
