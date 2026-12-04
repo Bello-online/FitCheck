@@ -7,10 +7,10 @@ that it posts their step count to the leaderboard without them touching it.
 
 The finished shortcut is shared here:
 
-<https://www.icloud.com/shortcuts/3d95d37896674c3dbce337c1772881f5>
+<https://www.icloud.com/shortcuts/84927de32bdc44898289226389cf1ec9>
 
-That link is still the older version, which sends only today's total. It
-keeps working; it gets replaced once the version below is shared.
+It's called **Submit Steps with Stored Token**; pick that name when setting up
+the automations below. It sends the last 7 days on every run.
 
 Open it on the iPhone, tap **Add Shortcut**, then run it once. The first run
 asks for a **Token**: paste the one you were sent. The shortcut stores it on
@@ -23,8 +23,8 @@ token pasted into a Text action at the top.
 
 ## What it sends
 
-Every run sends the token and one line per day, `date,steps`, for every day
-from the shortcut's start date up to today:
+Every run sends the token and one line per day, `date,steps`, for each day
+in the shortcut's window (the last 7 days in the shared version) up to today:
 
 ```json
 { "token": "…", "data": "2026-12-01,3459\n2026-12-02,7922\n2026-12-03,7496" }
@@ -62,10 +62,14 @@ Open the Shortcuts app → `+` → name it **Send Steps**. Add these actions:
 
 2. **Find Health Samples**
    - Type: **Steps**
-   - Add filter: **Start Date** → **is after** → a date at **12:00 AM**, the
-     day before the first day you want sent (for example the board's start).
-     Use a time of midnight: a day's total starts at midnight, so a later
-     time leaves that whole day out.
+   - Add filter: **Start Date** → **is in the last** `7` **days**.
+     The filter applies to the grouped daily totals, which start at
+     midnight, so each day is either sent whole or left out, never cut
+     short. A run seven days ago at noon leaves that day out rather than
+     sending half of it. A wider window catches up after a longer gap
+     without runs; 7 days keeps each request small.
+     (A fixed **is after** date works too; set its time to **12:00 AM**,
+     because any later time leaves that whole day out.)
    - Tap the ▸ to expand options, then set **Group By: Day**
      (Grouping gives one sample per day and makes Health de-duplicate iPhone
      and Apple Watch counts. Without it steps are counted about twice and
@@ -136,7 +140,7 @@ Shortcuts app -> **Automation** tab -> `+` -> **App**.
 - Choose an app you open many times a day, such as Messages, Safari or
   Instagram. Tick **Is Closed**, untick Is Opened.
 - Choose **Run Immediately** and turn off **Notify When Run**.
-- Next -> pick **Send Steps** -> Done.
+- Next -> pick the shortcut (**Submit Steps with Stored Token**, or **Send Steps** if you built it by hand) -> Done.
 
 Each time that app is closed, the shortcut posts the current count in the
 background. On a normal day that is many updates, and none when the phone is
@@ -145,7 +149,7 @@ idle, which is fine because the count isn't changing then.
 **2. Time trigger, for the final total**
 
 `+` -> **Time of Day** -> **11:55 PM**, Repeat **Daily**, **Run Immediately**,
-Notify When Run off -> pick **Send Steps**.
+Notify When Run off -> pick the same shortcut.
 
 This locks in the day's number even if you never touch the phone late.
 

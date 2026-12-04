@@ -102,8 +102,7 @@ page of the Cloudflare dashboard before step 6.
 
 ## Notes
 
-- Each run of the Shortcut sends every day since its start date as
-  `date,steps` lines, so running it several times a day is fine, and a day's
+- Each run of the Shortcut sends the last 7 days as `date,steps` lines, so running it several times a day is fine, and a day's
   late steps are picked up by the next run. A re-sent day overwrites the
   stored one, except that a 0 never replaces a count already there.
 - The server keeps nothing before `START_DATE` in `wrangler.jsonc`
