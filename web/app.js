@@ -647,7 +647,8 @@
         return `<div class="spot open"><span class="who">Open</span><span class="val">·</span>
           <div class="block" style="--h:${heights[rank]}px"><span class="face top"></span><span class="face side"></span><span class="face front">${rank}</span></div></div>`;
       }
-      const gap = rank > 1 ? `${fmt(list[0].v - r.v)} behind` : r.v >= GOAL ? "past the line" : `${fmt(GOAL - r.v)} to go`;
+      // Hitting the goal is what counts, so a spot past 12k is never "behind"
+      const gap = r.v >= GOAL ? "past the line" : `${fmt(GOAL - r.v)} to the line`;
       return `<div class="spot${r.v >= GOAL ? " crossed" : ""}" data-name="${esc(r.n)}">
         ${medalSVG(rank)}
         <span class="who">${esc(r.n)}</span>
