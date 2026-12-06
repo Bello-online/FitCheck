@@ -341,9 +341,11 @@
     svg.parentElement.hidden = rows.length === 0;
     if (!rows.length) return;
 
+    // Draw at the real pixel width so text stays readable on narrow screens
+    const W = Math.max(300, Math.round(svg.parentElement.clientWidth) || C.W);
     const H = C.T + rows.length * (C.ROW + C.GAP) - C.GAP + C.B;
-    svg.setAttribute("viewBox", `0 0 ${C.W} ${H}`);
-    const innerW = C.W - C.L - C.R;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const innerW = W - C.L - C.R;
     const band = innerW / chartDays.length;
     const bw = Math.min(18, band * 0.56);
     const x = (i) => C.L + band * (i + 0.5);
@@ -359,8 +361,8 @@
       const yv = (v) => base - (v / top) * (C.ROW - 2);
       const cls = "row" + (selected ? (r.n === selected ? " on" : " off") : "");
       out += `<g class="${cls}">`;
-      out += `<line class="base" x1="${C.L}" x2="${C.W - C.R}" y1="${base}" y2="${base}"/>`;
-      out += `<line class="row-goal" x1="${C.L}" x2="${C.W - C.R}" y1="${yv(GOAL).toFixed(1)}" y2="${yv(GOAL).toFixed(1)}"/>`;
+      out += `<line class="base" x1="${C.L}" x2="${W - C.R}" y1="${base}" y2="${base}"/>`;
+      out += `<line class="row-goal" x1="${C.L}" x2="${W - C.R}" y1="${yv(GOAL).toFixed(1)}" y2="${yv(GOAL).toFixed(1)}"/>`;
       out += `<text class="rlab" x="${C.L - 12}" y="${y0 + C.ROW / 2}">${esc(r.n)}</text>`;
       chartDays.forEach((d, i) => {
         const v = stepsOn(r.p, d);
@@ -376,8 +378,10 @@
       out += `</g>`;
     });
 
+    // Fewer date labels when the columns are narrow
+    const step = band * 2 >= 52 ? 2 : band * 4 >= 52 ? 4 : 7;
     chartDays.forEach((d, i) => {
-      if ((chartDays.length - 1 - i) % 2 !== 0) return;
+      if ((chartDays.length - 1 - i) % step !== 0) return;
       out += `<text class="xlab" style="text-anchor:middle" x="${x(i).toFixed(1)}" y="${H - 8}">${esc(shortDate(d))}</text>`;
     });
 
@@ -386,6 +390,7 @@
     svg.innerHTML = out;
     svg._x = x;
     svg._band = band;
+    svg._W = W;
     setHover(hoverDay);
   }
 
@@ -414,7 +419,7 @@
     tip.hidden = false;
 
     const rect = svg.getBoundingClientRect();
-    const scale = rect.width / C.W;
+    const scale = rect.width / (svg._W || C.W);
     const left = px * scale;
     const flip = left > rect.width * 0.6;
     tip.style.left = flip ? "" : `${left + 10}px`;
@@ -425,7 +430,7 @@
   function dayFromPointer(e) {
     const svg = $("chart");
     const rect = svg.getBoundingClientRect();
-    const px = ((e.clientX - rect.left) / rect.width) * C.W;
+    const px = ((e.clientX - rect.left) / rect.width) * (svg._W || C.W);
     const i = Math.floor((px - C.L) / (svg._band || 1));
     return Math.max(0, Math.min(chartDays.length - 1, i));
   }
@@ -939,7 +944,15 @@
   chart.addEventListener("pointermove", (e) => setHover(dayFromPointer(e)));
   chart.addEventListener("pointerdown", (e) => setHover(dayFromPointer(e)));
   chart.addEventListener("pointerleave", () => setHover(null));
-  window.addEventListener("resize", () => setHover(hoverDay));
+  let resizeT = 0;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeT);
+    resizeT = setTimeout(() => {
+      const svg = $("chart");
+      if (settled && Math.abs((svg.parentElement.clientWidth || 0) - (svg._W || 0)) > 2) renderChart();
+      else setHover(hoverDay);
+    }, 120);
+  });
 
   $("cal").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-day]");
