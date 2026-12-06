@@ -143,13 +143,11 @@
       <section class="card" aria-labelledby="week-h">
         <div class="card-head">
           <h2 id="week-h">Last 7 days</h2>
-          <span class="hint">By weekly total</span>
+          <span class="hint"><span><span class="wk-key" aria-hidden="true"></span>Goal day</span><span>By weekly total</span></span>
         </div>
-        <div class="table-scroll" tabindex="0">
-          <table class="week" id="week">
-            <thead><tr id="week-head"></tr></thead>
-            <tbody id="week-body"></tbody>
-          </table>
+        <div class="wk" id="week" role="group" aria-label="Steps per person per day this week">
+          <div class="wk-head" id="week-head" aria-hidden="true"></div>
+          <div id="week-body"></div>
         </div>
         <div class="empty" id="week-empty" hidden>
           <p class="empty-title">Nothing logged this week</p>

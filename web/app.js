@@ -568,28 +568,30 @@
     $("week-empty").hidden = list.length > 0;
     $("week").hidden = list.length === 0;
 
-    $("week-head").innerHTML = `<th>Name</th>` +
-      days.map((d) => `<th class="${d === today ? "today" : ""}" title="${esc(shortDate(d))}">${esc(weekday(d))}</th>`).join("") +
-      `<th>Total</th>`;
+    $("week-head").innerHTML = `<span></span>` +
+      days.map((d) => `<span class="${d === today ? "today" : ""}">${esc(weekday(d))}<small>${esc(shortDate(d))}</small></span>`).join("") +
+      `<span class="wk-th-total">Total</span>`;
 
     const body = $("week-body");
     body.innerHTML = "";
     list.forEach(({ name, p, total }) => {
-      const tr = document.createElement("tr");
-      tr.dataset.name = name;
-      tr.tabIndex = 0;
-      tr.setAttribute("role", "button");
-      tr.setAttribute("aria-pressed", String(name === selected));
-      if (name === selected) tr.classList.add("selected");
-      tr.innerHTML = `<td>${esc(name)}</td>` +
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "wk-row" + (name === selected ? " selected" : "");
+      row.dataset.name = name;
+      row.setAttribute("aria-pressed", String(name === selected));
+      row.title = `Follow ${name}`;
+      const hits = atGoalOver(p, days);
+      row.innerHTML = `<span class="wk-name">${esc(name)}</span>` +
         days.map((d) => {
           const v = stepsOn(p, d);
-          const cls = [d === today ? "today" : "", v == null ? "none" : v >= GOAL ? "hit" : ""].join(" ").trim();
-          const title = `${shortDate(d)}: ${v == null ? "not logged" : fmt(v)}`;
-          return `<td class="${cls}" title="${esc(title)}">${v == null ? "·" : fmt(v)}</td>`;
+          if (v == null) return `<span class="wk-cell none${d === today ? " today" : ""}" title="${esc(shortDate(d))}: not logged">·</span>`;
+          const heat = Math.min(1, v / GOAL).toFixed(3);
+          const cls = "wk-cell" + (v >= GOAL ? " hit" : "") + (d === today ? " today" : "");
+          return `<span class="${cls}" style="--heat:${heat}" title="${esc(shortDate(d))}: ${fmt(v)}">${fmt(v)}</span>`;
         }).join("") +
-        `<td>${fmt(total)}</td>`;
-      body.appendChild(tr);
+        `<span class="wk-total">${fmt(total)}<small>${hits} of ${days.length} at goal</small></span>`;
+      body.appendChild(row);
     });
   }
 

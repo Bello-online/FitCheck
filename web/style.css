@@ -655,90 +655,96 @@ h2 {
   min-height: 16px;
 }
 
-/* Week table */
+/* Week grid: a tile per person per day, shaded by how close it came to the goal */
 
-.table-scroll {
-  overflow-x: auto;
-  margin: 0 -8px;
-  padding: 0 8px;
-  border-radius: 8px;
+.wk-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--accent);
 }
 
-.week {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
+.wk { display: flex; flex-direction: column; gap: 6px; }
+
+.wk-head,
+.wk-row {
+  display: grid;
+  grid-template-columns: minmax(56px, 0.9fr) repeat(7, minmax(0, 1fr)) minmax(80px, 0.9fr);
+  gap: 6px;
+  align-items: center;
 }
 
-.week th,
-.week td {
-  padding: 8px;
-  text-align: right;
-  white-space: nowrap;
-  line-height: 20px;
-}
-
-.week th {
+.wk-head span {
+  text-align: center;
   color: var(--muted);
-  font: 400 12px/16px var(--mono);
-  border-bottom: 1px solid var(--hairline);
+  font-size: 12px;
+  line-height: 14px;
+  padding-bottom: 2px;
 }
 
-.week td {
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-2);
+.wk-head span small {
+  display: block;
+  font-size: 10px;
+  line-height: 12px;
+  opacity: 0.8;
+}
+
+.wk-head span.today { color: var(--ink); font-weight: 500; }
+.wk-head .wk-th-total { text-align: right; }
+
+.wk-row {
+  width: 100%;
+  padding: 4px 0;
+  border-radius: 10px;
+  text-align: left;
   transition: background-color 160ms var(--ease);
 }
 
-.week th:first-child,
-.week td:first-child {
-  text-align: left;
-  padding-left: 0;
-}
+.wk-row:hover { background: var(--raised); }
 
-.week td:first-child {
-  font-family: var(--sans);
+.wk-name {
   font-weight: 500;
-  color: var(--ink);
+  padding-left: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.week th:last-child,
-.week td:last-child {
-  padding-right: 0;
+.wk-row.selected .wk-name { color: var(--accent); }
+
+.wk-cell {
+  height: 36px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  background: color-mix(in srgb, var(--ink) calc(var(--heat, 0) * 22%), var(--raised));
+  transition: transform 160ms var(--ease);
 }
 
-.week td:last-child {
-  color: var(--ink);
-  font-weight: 700;
+.wk-row:hover .wk-cell { transform: translateY(-1px); }
+.wk-cell.hit { background: var(--accent); color: #fff; font-weight: 500; }
+.wk-cell.none { background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); color: var(--muted); }
+.wk-cell.today { box-shadow: inset 0 0 0 1px var(--ink); }
+.wk-cell.hit.today { box-shadow: inset 0 0 0 1px var(--ink), inset 0 0 0 2px var(--card); }
+
+.wk-total {
+  text-align: right;
+  padding-right: 4px;
+  font: 700 16px/18px var(--sans);
   font-variation-settings: var(--wide);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.week tbody tr {
-  border-top: 1px solid var(--hairline);
-  cursor: pointer;
-}
-
-.week tbody tr:first-child { border-top: 0; }
-.week tbody tr:hover td,
-.week tbody tr.selected td { background: var(--raised); }
-.week tbody tr.selected td:first-child { color: var(--accent); }
-
-.week th.today,
-.week td.today { background: var(--raised); }
-
-.week td.none { color: var(--muted); opacity: 0.6; }
-
-/* A day past the goal gets the finish line tick in front of its figure */
-.week td.hit { color: var(--ink); }
-.week td.hit::before {
-  content: "";
-  display: inline-block;
-  width: 2px;
-  height: 10px;
-  margin-right: 6px;
-  vertical-align: -1px;
-  background: var(--accent);
+.wk-total small {
+  display: block;
+  color: var(--muted);
+  font: 400 11px/14px var(--sans);
+  font-variation-settings: normal;
 }
 
 /* Awards: a 3D podium and a wall of badges */
@@ -1080,6 +1086,13 @@ code {
   .card-head { flex-wrap: wrap; }
   .detail-grid { grid-template-columns: 1fr 1fr; }
   .cal-day { min-height: 48px; padding: 4px; }
+  .wk-head, .wk-row { grid-template-columns: minmax(56px, 1fr) repeat(7, minmax(0, 1fr)) minmax(60px, 1fr); gap: 4px; }
+  .wk-name { font-size: 13px; padding-left: 0; }
+  .wk-cell { height: 28px; font-size: 0; }
+  .wk-cell.none { font-size: 12px; }
+  .wk-head span small { display: none; }
+  .wk-total { font-size: 14px; line-height: 16px; }
+  .wk-total small { font-size: 10px; line-height: 12px; }
   .cal-val { display: none; }
   .cal-check { width: 12px; height: 12px; top: 4px; right: 4px; }
 }
