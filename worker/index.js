@@ -5,6 +5,8 @@
 //                                (also { token, days: { "YYYY-MM-DD": steps } } and the older
 //                                 { token, day, steps })
 //   GET  /api/steps?from=YYYY-MM-DD&to=YYYY-MM-DD         <- the webpage
+//   GET  /api/version                                     <- the webpage: { v } = newest updated_at
+//   GET  /live   (WebSocket)                              <- the webpage: pushed on every submit
 //   POST /admin/members          { name }  -> { name, token }   (Bearer ADMIN_SECRET)
 //   GET  /admin/members                                          (Bearer ADMIN_SECRET)
 //   DELETE /admin/members/:token                                 (Bearer ADMIN_SECRET)
@@ -17,16 +19,18 @@ const DEFAULT_HISTORY_DAYS = 60;   // used when START_DATE isn't set
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
 
     if (request.method === "OPTIONS") return cors(new Response(null, { status: 204 }));
 
     try {
-      if (path === "/submit" && request.method === "POST") return await submit(request, env);
+      if (path === "/submit" && request.method === "POST") return await submit(request, env, ctx);
       if (path === "/api/steps" && request.method === "GET") return await listSteps(url, env);
+      if (path === "/api/version" && request.method === "GET") return await version(env);
       if (path === "/api/config" && request.method === "GET") return config(env);
+      if (path === "/live") return live(request, env);
       if (path.startsWith("/admin/")) return await admin(request, env, path);
       return json({ error: "not found" }, 404);
     } catch (err) {
@@ -48,7 +52,7 @@ export default {
 // A 0 never replaces a count already stored (a Health read while the phone is
 // locked can come back empty); any other value replaces it, because Health can
 // legitimately revise a past day down once Apple Watch steps sync and de-duplicate.
-async function submit(request, env) {
+async function submit(request, env, ctx) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return json({ error: "body must be JSON" }, 400);
 
@@ -104,6 +108,12 @@ async function submit(request, env) {
            updated_at = excluded.updated_at`
   );
   if (rows.length) await env.DB.batch(rows.map(([day, steps]) => upsert.bind(member.id, day, steps, now)));
+
+  // Tell every open page, after the response is on its way.
+  if (rows.length && env.LIVE) {
+    const push = pushLive(env, { name: member.name, rows: Object.fromEntries(rows), updated_at: now });
+    ctx ? ctx.waitUntil(push) : await push;
+  }
 
   return json({
     ok: true,
@@ -210,6 +220,66 @@ async function listSteps(url, env) {
     .all();
 
   return json(results, 200, { "Cache-Control": "no-store" });
+}
+
+// The newest updated_at, so a page without a socket can poll something tiny.
+async function version(env) {
+  const row = await env.DB.prepare("select max(updated_at) as v from daily_steps").first();
+  return json({ v: row?.v || null }, 200, { "Cache-Control": "no-store" });
+}
+
+// ---- live push ---------------------------------------------------------------
+//
+// One Durable Object, "board", holds a WebSocket to every open page. /submit
+// posts each saved batch to it and it fans the batch out. Sockets hibernate
+// between messages, so idle pages cost nothing.
+
+function boardStub(env) {
+  return env.LIVE.get(env.LIVE.idFromName("board"));
+}
+
+function live(request, env) {
+  if (!env.LIVE) return json({ error: "live updates are not configured" }, 503);
+  if (request.headers.get("Upgrade") !== "websocket") return json({ error: "expected a WebSocket" }, 426);
+  return boardStub(env).fetch(request);
+}
+
+async function pushLive(env, payload) {
+  try {
+    await boardStub(env).fetch("https://live/notify", { method: "POST", body: JSON.stringify(payload) });
+  } catch (err) {
+    console.error("live push failed", err);
+  }
+}
+
+export class Live {
+  constructor(state) {
+    this.state = state;
+    // Answer the page's keepalive without waking up.
+    this.state.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname === "/notify" && request.method === "POST") {
+      const msg = await request.text();
+      let sent = 0;
+      for (const ws of this.state.getWebSockets()) {
+        try { ws.send(msg); sent++; } catch (_) { /* closing */ }
+      }
+      return new Response(JSON.stringify({ sent }), { headers: { "Content-Type": "application/json" } });
+    }
+    if (request.headers.get("Upgrade") === "websocket") {
+      const pair = new WebSocketPair();
+      this.state.acceptWebSocket(pair[1]);
+      return new Response(null, { status: 101, webSocket: pair[0] });
+    }
+    return new Response("not found", { status: 404 });
+  }
+
+  webSocketMessage() { /* pages only send "ping", answered above */ }
+  webSocketClose(ws) { try { ws.close(); } catch (_) { /* already closed */ } }
+  webSocketError(ws) { try { ws.close(); } catch (_) { /* already closed */ } }
 }
 
 // ---- admin ----------------------------------------------------------------

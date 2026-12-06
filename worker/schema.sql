@@ -18,3 +18,4 @@ create table if not exists daily_steps (
 );
 
 create index if not exists daily_steps_day on daily_steps (day);
+create index if not exists daily_steps_updated on daily_steps (updated_at);

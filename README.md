@@ -123,7 +123,12 @@ page of the Cloudflare dashboard before step 6.
   each log their own local day.
 - Fitbit doesn't sync into Apple Health by itself. See the end of
   `shortcut/SHORTCUT.md` for options.
-- The page refreshes itself every 5 minutes.
+- The page updates live. A Durable Object (`Live` in `worker/index.js`) holds
+  a WebSocket to every open page and `/submit` pushes each saved batch to it,
+  so a phone's check-in shows on the board within a second. A page that
+  can't hold a socket polls `GET /api/version` (the newest `updated_at`)
+  every 15 seconds instead, and every page still does a full refresh every
+  5 minutes and whenever it comes back to the foreground.
 
 ## Later, if you want more
 

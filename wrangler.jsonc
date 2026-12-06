@@ -22,6 +22,14 @@
     }
   ],
 
+  // Live updates: one Durable Object holds a WebSocket to every open page and
+  // /submit pushes each saved batch to it. SQLite-backed, so it works on the
+  // free plan.
+  "durable_objects": {
+    "bindings": [{ "name": "LIVE", "class_name": "Live" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Live"] }],
+
   // START_DATE: the first day the board counts (YYYY-MM-DD). The Shortcut
   // reads it from /api/config and sends every day from then on. Empty means
   // the last 60 days.

@@ -136,6 +136,18 @@ h1 {
   text-align: right;
 }
 
+/* A dot in front of the status while the live socket is up */
+.meta.live::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+
 .icon-btn {
   width: 32px;
   height: 32px;

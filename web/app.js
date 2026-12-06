@@ -6,6 +6,8 @@
   const CHART_DAYS = 14;
   const WEEK_DAYS = 7;
   const REFRESH_MS = 5 * 60 * 1000;
+  const POLL_MS = 15 * 1000;     // fallback when the live socket is down
+  const PING_MS = 30 * 1000;     // keeps the socket open through idle proxies
   const TICK_MS = 30 * 1000;
   const STORE_KEY = "fitcheck.selected";
   const WAKE_START = 7;   // pace marker runs from 7 AM
@@ -884,6 +886,12 @@
     renderLanes();
   }
 
+  const timeNow = () => new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+  function setStatus(text) {
+    $("status").textContent = text;
+  }
+
   async function refresh() {
     const btn = $("refresh");
     btn.classList.add("spin");
@@ -892,7 +900,7 @@
       merge(await fetchRange(from, ymd(dayOffset(0))));
       if (!loadedFrom || from < loadedFrom) loadedFrom = from;
       renderAll();
-      $("status").textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+      setStatus(`Updated ${timeNow()}`);
       if (!settled) {
         settled = true;
         setTimeout(() => document.body.classList.add("settled"), 600);
@@ -904,6 +912,76 @@
       setTimeout(() => btn.classList.remove("spin"), 500);
     }
   }
+
+  // ---- live updates ---------------------------------------------------------
+  //
+  // A WebSocket to the Worker's "board" object. Every /submit is pushed down
+  // it as { name, rows: { day: steps }, updated_at } and applied on the spot.
+  // Without a socket the page polls /api/version every 15 s instead.
+
+  let ws = null;
+  let wsLive = false;
+  let wsTries = 0;
+  let wsTimer = 0;
+  let lastVersion = null;
+
+  function liveUrl() {
+    const base = API || location.origin;
+    return base.replace(/^http/, "ws") + "/live";
+  }
+
+  function setLive(on) {
+    wsLive = on;
+    $("status").classList.toggle("live", on);
+    $("refresh-note").textContent = on ? "Live, updates the moment a phone checks in" : `Refreshes every ${POLL_MS / 1000} seconds`;
+  }
+
+  function connectLive() {
+    if (DEMO || !("WebSocket" in window)) return;
+    if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+    try { ws = new WebSocket(liveUrl()); } catch (_) { return scheduleReconnect(); }
+
+    ws.addEventListener("open", () => { wsTries = 0; setLive(true); });
+    ws.addEventListener("message", (e) => {
+      if (e.data === "pong") return;
+      let msg;
+      try { msg = JSON.parse(e.data); } catch (_) { return; }
+      if (!msg || !msg.name || !msg.rows) return;
+      merge(Object.entries(msg.rows).map(([day, steps]) => ({ name: msg.name, day, steps, updated_at: msg.updated_at })));
+      renderAll();
+      setStatus(`${msg.name} checked in ${timeNow()}`);
+    });
+    ws.addEventListener("close", () => { setLive(false); scheduleReconnect(); });
+    ws.addEventListener("error", () => { try { ws.close(); } catch (_) { /* ignore */ } });
+  }
+
+  function scheduleReconnect() {
+    clearTimeout(wsTimer);
+    const wait = Math.min(30000, 1000 * 2 ** Math.min(wsTries++, 5));
+    wsTimer = setTimeout(connectLive, wait);
+  }
+
+  setInterval(() => { if (ws && ws.readyState === WebSocket.OPEN) ws.send("ping"); }, PING_MS);
+
+  // Fallback: a tiny version check while the socket is down
+  async function pollVersion() {
+    if (DEMO || wsLive || document.hidden) return;
+    try {
+      const res = await fetch(`${API}/api/version`, { cache: "no-store" });
+      if (!res.ok) return;
+      const { v } = await res.json();
+      if (lastVersion && v && v !== lastVersion) await refresh();
+      lastVersion = v;
+    } catch (_) { /* next time */ }
+  }
+  setInterval(pollVersion, POLL_MS);
+
+  // Phones coming back from the lock screen: catch up at once
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    refresh();
+    connectLive();
+  });
 
   // ---- events -------------------------------------------------------------
 
@@ -981,7 +1059,7 @@
   $("subtitle").textContent = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
   $("demo-note").hidden = !DEMO;
 
-  refresh();
+  refresh().then(connectLive);
   setInterval(refresh, REFRESH_MS);
   // Keep "min ago" labels and the pace marker moving between refreshes.
   setInterval(() => { if (settled) renderLanes(); }, TICK_MS);
