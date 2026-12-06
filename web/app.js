@@ -597,22 +597,276 @@
     });
   }
 
+  // ---- render: podium + badges -------------------------------------------
+
+  const ICON = {
+    trophy: "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3",
+    sofa: "M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v4H3zM6 19v1M18 19v1",
+    ghost: "M5 20V11a7 7 0 0 1 14 0v9l-2.5-2-2.5 2-2-2-2 2-2.5-2zM10 11h.01M14 11h.01",
+    flame: "M12 22c4 0 7-3 7-7 0-3-2-5-3-7-1 2-2 3-3 3 0-3-1-6-4-8 0 4-4 6-4 11 0 4 3 8 7 8z",
+    flag: "M5 21V4M5 4h12l-2 4 2 4H5",
+    up: "M3 17l6-6 4 4 8-8M15 7h6v6",
+    down: "M3 7l6 6 4-4 8 8M15 17h6v-6",
+    mountain: "M3 20l6-11 4 6 2-3 6 8z",
+    route: "M4 19a3 3 0 0 1 3-3h10a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7",
+    metronome: "M7 21h10l1.5-15h-13zM12 16l4-9",
+    camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
+  };
+  const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
+
+  const ROASTS = [
+    "{v} steps. The fridge counts, apparently",
+    "{v} steps, most of them to the kettle",
+    "A strong showing in the sitting category",
+    "Conserving energy for tomorrow, allegedly",
+    "{v} steps. The couch sends its regards",
+    "Walked {v}. Scrolled considerably more",
+    "Has discovered that the bed is also a place",
+  ];
+  const COUCH = [
+    "{v} all week. Impressive restraint",
+    "{v} this week. The sofa has a dent now",
+    "A quiet week. Very quiet. Suspiciously quiet",
+  ];
+  const pick = (arr, seed) => arr[Math.floor(hash(seed) * arr.length) % arr.length];
+  const fill = (t, v) => t.replace("{v}", fmt(v));
+
+  function medalSVG(rank) {
+    const cls = rank === 1 ? "gold" : rank === 2 ? "silver" : "bronze";
+    return `<span class="coin ${cls}" role="button" tabindex="0" aria-label="${rank === 1 ? "Gold" : rank === 2 ? "Silver" : "Bronze"} medal, tap to celebrate" data-burst>
+      <span class="coin-face front">${rank}</span><span class="coin-face back">FIT</span></span>`;
+  }
+
+  function renderPodium(list) {
+    const box = $("podium");
+    const heights = { 1: 112, 2: 80, 3: 56 };
+    const order = [2, 1, 3];
+    box.innerHTML = order.map((rank) => {
+      const r = list[rank - 1];
+      if (!r) {
+        return `<div class="spot open"><span class="who">Open</span><span class="val">·</span>
+          <div class="block" style="--h:${heights[rank]}px"><span class="face top"></span><span class="face side"></span><span class="face front">${rank}</span></div></div>`;
+      }
+      const gap = rank > 1 ? `${fmt(list[0].v - r.v)} behind` : r.v >= GOAL ? "past the line" : `${fmt(GOAL - r.v)} to go`;
+      return `<div class="spot${r.v >= GOAL ? " crossed" : ""}" data-name="${esc(r.n)}">
+        ${medalSVG(rank)}
+        <span class="who">${esc(r.n)}</span>
+        <span class="val">${fmt(r.v)}</span>
+        <span class="gap">${esc(gap)}</span>
+        <div class="block" style="--h:${heights[rank]}px"><span class="face top"></span><span class="face side"></span><span class="face front">${rank}</span></div>
+      </div>`;
+    }).join("");
+
+    const note = $("podium-note");
+    if (list.length === 1) note.textContent = `${list[0].n} is alone out there. Everyone else, phones on`;
+    else if (list.length >= 2) {
+      const lead = list[0].v - list[1].v;
+      let t = lead === 0 ? `${list[0].n} and ${list[1].n} are dead level` : lead < 500 ? `${list[0].n} leads ${list[1].n} by ${fmt(lead)}. Anyone's race` : `${list[0].n} leads ${list[1].n} by ${fmt(lead)}`;
+      if (list.length > 3) t += ` · ${list.length - 3} off the podium`;
+      note.textContent = t;
+    } else note.textContent = "";
+  }
+
+  function badgesFor(today, list) {
+    const out = [];
+    const yesterday = ymd(dayOffset(-1));
+    const week = lastNDays(WEEK_DAYS);
+    const fortnight = lastNDays(CHART_DAYS);
+    const hour = new Date().getHours();
+    const add = (cls, k, title, who, sub) => out.push({ cls, k, title, who, sub });
+
+    if (list.length) {
+      const l = list[0];
+      add("win", "trophy", "Out in front", l.n, l.v >= GOAL ? `${fmt(l.v)}, already past the line` : `${fmt(l.v)}, ${fmt(GOAL - l.v)} to the line`);
+    }
+    if (list.length >= 2) {
+      const last = list[list.length - 1];
+      add("roast", "sofa", hour < 21 ? "Loser of the day, so far" : "Loser of the day", last.n, fill(pick(ROASTS, today + last.n), last.v));
+    }
+    const crossed = list.filter((r) => r.v >= GOAL);
+    if (crossed.length) {
+      add("", "flag", crossed.length === list.length && list.length > 1 ? "Everyone over the line" : "Over the line", crossed.map((r) => r.n).join(", "), `past ${fmt(GOAL)} today`);
+    }
+    if (list.length >= 2 && list[0].v - list[1].v > 0 && list[0].v - list[1].v <= 500) {
+      add("", "camera", "Photo finish", `${list[0].n} and ${list[1].n}`, `${fmt(list[0].v - list[1].v)} apart right now`);
+    }
+    const yRank = rankOn(yesterday);
+    let climb = null, drop = null;
+    list.forEach((r, i) => {
+      if (!yRank.has(r.n)) return;
+      const d = yRank.get(r.n) - (i + 1);
+      if (d > 0 && (!climb || d > climb.d)) climb = { n: r.n, d };
+      if (d < 0 && (!drop || d < drop.d)) drop = { n: r.n, d };
+    });
+    if (climb) add("", "up", "Comeback", climb.n, `up ${climb.d} ${climb.d === 1 ? "place" : "places"} since yesterday`);
+    if (drop) add("", "down", "Fell off", drop.n, `down ${-drop.d} ${drop.d === -1 ? "place" : "places"} since yesterday`);
+
+    if (list.length) {
+      const ghosts = names.filter((n) => stepsOn(people.get(n), today) == null);
+      ghosts.slice(0, 1).forEach((n) => {
+        const days = [...people.get(n).days.keys()].sort();
+        const lastSeen = days[days.length - 1];
+        add("", "ghost", "Ghost", n, lastSeen ? `nothing since ${shortDate(lastSeen)}` : "never checked in");
+      });
+    }
+
+    let fire = null;
+    names.forEach((n) => { const sk = streak(people.get(n)); if (sk >= 2 && (!fire || sk > fire.s)) fire = { n, s: sk }; });
+    if (fire) add("", "flame", "On fire", fire.n, `${fire.s} days at goal in a row`);
+
+    const totals = names.map((n) => ({ n, v: sumOver(people.get(n), week), logged: loggedOver(people.get(n), week) })).filter((r) => r.logged > 0).sort((a, b) => b.v - a.v);
+    if (totals.length) {
+      const m = totals[0];
+      const km = (m.v * STRIDE_M) / 1000;
+      add("", "route", "Marathoner", m.n, km >= 42.2 ? `${fmt(km)} km this week, a marathon and change` : `${fmt(km)} km this week`);
+    }
+    if (totals.length >= 2) {
+      const c = totals[totals.length - 1];
+      if (c.logged >= 3) add("roast", "sofa", "Couch of the week", c.n, fill(pick(COUCH, week[0] + c.n), c.v));
+    }
+
+    let big = null;
+    names.forEach((n) => { const b = bestDay(people.get(n), fortnight); if (b && (!big || b.steps > big.steps)) big = { n, ...b }; });
+    if (big && big.steps >= GOAL) add("", "mountain", "Big day", big.n, `${fmt(big.steps)} on ${shortDate(big.day)}`);
+
+    let steady = null;
+    names.forEach((n) => {
+      const p = people.get(n);
+      const vals = week.map((d) => stepsOn(p, d)).filter((v) => v != null);
+      if (vals.length < 5) return;
+      const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+      if (mean < GOAL * 0.5) return;
+      const sd = Math.sqrt(vals.reduce((a, v) => a + (v - mean) ** 2, 0) / vals.length);
+      const cv = sd / mean;
+      if (!steady || cv < steady.cv) steady = { n, cv, sd };
+    });
+    if (steady && steady.cv < 0.25) add("", "metronome", "Metronome", steady.n, `same every day, give or take ${fmt(steady.sd)}`);
+
+    return out.slice(0, 9);
+  }
+
+  function renderAwards() {
+    const today = ymd(dayOffset(0));
+    const list = names.map((n) => ({ n, v: stepsOn(people.get(n), today) })).filter((r) => r.v != null).sort((a, b) => b.v - a.v);
+    const any = list.length > 0;
+    $("awards-empty").hidden = any;
+    $("awards-grid").hidden = !any;
+    if (!any) return;
+
+    renderPodium(list);
+
+    const badges = badgesFor(today, list);
+    $("badges").innerHTML = badges.map((b) => {
+      const one = people.has(b.who);
+      return `<button type="button" class="badge ${b.cls}${one && b.who === selected ? " selected" : ""}"${one ? ` data-name="${esc(b.who)}"` : ""} title="${one ? `Follow ${esc(b.who)}` : ""}">
+        <span class="badge-disc">${icon(b.k)}</span>
+        <span class="badge-title">${esc(b.title)}</span>
+        <span class="badge-who">${esc(b.who)}</span>
+        <span class="badge-sub">${esc(b.sub)}</span>
+      </button>`;
+    }).join("");
+  }
+
+  // ---- confetti -----------------------------------------------------------
+
+  const confetti = (() => {
+    const cv = $("confetti");
+    const ctx = cv.getContext("2d");
+    let parts = [];
+    let raf = 0;
+    const colors = () => {
+      const cs = getComputedStyle(document.documentElement);
+      return [cs.getPropertyValue("--accent").trim(), cs.getPropertyValue("--gold").trim(), cs.getPropertyValue("--ink").trim(), cs.getPropertyValue("--silver").trim()];
+    };
+    function size() {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (cv.width !== innerWidth * dpr || cv.height !== innerHeight * dpr) {
+        cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    function tick() {
+      size();
+      ctx.clearRect(0, 0, innerWidth, innerHeight);
+      parts = parts.filter((p) => p.life > 0 && p.y < innerHeight + 20);
+      parts.forEach((p) => {
+        p.vx *= 0.985; p.vy += 0.32; p.x += p.vx; p.y += p.vy; p.a += p.va; p.life -= 0.011;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 1.4));
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.a);
+        ctx.fillStyle = p.c;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      });
+      raf = parts.length ? requestAnimationFrame(tick) : (ctx.clearRect(0, 0, innerWidth, innerHeight), 0);
+    }
+    function burst(x, y, n = 90) {
+      if (reduceMotion) return;
+      const cs = colors();
+      for (let i = 0; i < n; i++) {
+        const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.6;
+        const sp = 6 + Math.random() * 9;
+        parts.push({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, w: 4 + Math.random() * 5, h: 3 + Math.random() * 4, c: cs[i % cs.length], a: Math.random() * Math.PI, va: (Math.random() - 0.5) * 0.35, life: 1 + Math.random() * 0.4 });
+      }
+      if (!raf) raf = requestAnimationFrame(tick);
+    }
+    function burstAt(el) {
+      const r = el.getBoundingClientRect();
+      burst(r.left + r.width / 2, r.top + r.height / 2);
+    }
+    return { burst, burstAt };
+  })();
+
+  // Throw confetti when a new name crosses the goal between refreshes.
+  let crossedSeen = null;
+  function celebrateCrossings() {
+    const today = ymd(dayOffset(0));
+    const now = new Set(names.filter((n) => (stepsOn(people.get(n), today) || 0) >= GOAL));
+    if (crossedSeen) {
+      now.forEach((n) => {
+        if (crossedSeen.has(n)) return;
+        const lane = document.querySelector(`.lane[data-name="${CSS.escape(n)}"] .steps`);
+        lane ? confetti.burstAt(lane) : confetti.burst(innerWidth / 2, innerHeight / 3);
+      });
+    }
+    crossedSeen = now;
+  }
+
+  // Badges lean toward the pointer a little
+  function tilt(e) {
+    const b = e.target.closest(".badge");
+    if (!b || reduceMotion) return;
+    const r = b.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width - 0.5;
+    const py = (e.clientY - r.top) / r.height - 0.5;
+    b.style.setProperty("--ry", `${(px * 10).toFixed(2)}deg`);
+    b.style.setProperty("--rx", `${(-py * 10).toFixed(2)}deg`);
+  }
+  function untilt(e) {
+    const b = e.target.closest(".badge");
+    if (b) { b.style.removeProperty("--rx"); b.style.removeProperty("--ry"); }
+  }
+
   // ---- orchestration ------------------------------------------------------
 
   function renderAll() {
     renderInsight();
     renderStats();
+    renderAwards();
     renderLanes();
     renderChips();
     renderChart();
     renderDetail();
     renderCalendar();
     renderWeek();
+    celebrateCrossings();
   }
 
   function select(name) {
     selected = selected === name ? null : name;
     try { selected ? localStorage.setItem(STORE_KEY, selected) : localStorage.removeItem(STORE_KEY); } catch (_) { /* ignore */ }
+    renderAwards();
     renderLanes();
     renderChips();
     renderChart();
@@ -669,9 +923,24 @@
     const el = e.target.closest("[data-name]");
     if (el) { e.preventDefault(); select(el.dataset.name); }
   }
-  ["lanes", "chips", "week-body"].forEach((id) => {
+  ["lanes", "chips", "week-body", "badges"].forEach((id) => {
     $(id).addEventListener("click", onPick);
     $(id).addEventListener("keydown", onPickKey);
+  });
+  $("badges").addEventListener("pointermove", tilt);
+  $("badges").addEventListener("pointerleave", untilt, true);
+  $("badges").addEventListener("pointerout", untilt);
+
+  // Medals: tap for confetti, otherwise the spot follows that person
+  $("podium").addEventListener("click", (e) => {
+    const coin = e.target.closest("[data-burst]");
+    if (coin) { confetti.burstAt(coin); return; }
+    onPick(e);
+  });
+  $("podium").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const coin = e.target.closest("[data-burst]");
+    if (coin) { e.preventDefault(); confetti.burstAt(coin); }
   });
   $("detail-clear").addEventListener("click", () => select(selected));
 

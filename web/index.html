@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="light dark">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -41,6 +41,24 @@
         <span class="stat-label">Longest streak</span>
         <span class="stat-figure" id="stat-streak">0</span>
         <span class="stat-sub" id="stat-streak-sub"></span>
+      </div>
+    </section>
+
+    <section class="card awards" aria-labelledby="awards-h">
+      <div class="card-head">
+        <h2 id="awards-h">Today's podium</h2>
+        <span class="hint" id="awards-hint">Live, settles at midnight</span>
+      </div>
+      <div class="awards-grid" id="awards-grid">
+        <div class="podium-wrap">
+          <div class="podium" id="podium"></div>
+          <p class="podium-note" id="podium-note"></p>
+        </div>
+        <div class="badges" id="badges" aria-label="Badges"></div>
+      </div>
+      <div class="empty" id="awards-empty" hidden>
+        <p class="empty-title">Nothing to award yet</p>
+        <p class="empty-sub">Medals go out as soon as the first phone checks in</p>
       </div>
     </section>
 
@@ -144,6 +162,8 @@
       <span id="refresh-note">Refreshes every 5 minutes</span>
     </footer>
   </main>
+
+  <canvas id="confetti" aria-hidden="true"></canvas>
 
   <script src="config.js"></script>
   <script src="app.js"></script>

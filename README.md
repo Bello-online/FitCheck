@@ -13,8 +13,12 @@ goal and streak, a month calendar with a check on every day someone hit the
 goal (tap a day for its numbers, use the arrows or arrow keys to look back at
 earlier months), and a 7-day table. Today's lanes carry a pace marker (where
 12,000 a day would put you at this hour) and an arrow when a rank changed since
-yesterday. Hover or tap the chart for a day's numbers. The page follows the
-system light or dark setting.
+yesterday. Above it all sits today's podium, three 3D steps with turning
+medals (tap one for confetti), and a badge wall: out in front, loser of the
+day with a fresh roast, over the line, comeback, fell off, ghost, on fire,
+marathoner, couch of the week, big day and metronome. Confetti also fires
+when someone crosses the goal between refreshes. Hover or tap the chart for a
+day's numbers. The page follows the system light or dark setting.
 
 One URL, no server to run, free on Cloudflare's free tier.
 
