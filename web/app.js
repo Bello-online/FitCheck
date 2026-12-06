@@ -31,17 +31,36 @@
     return d;
   }
 
+  // The challenge's first day, from /api/config. Days before it are outside
+  // the challenge: not counted, not drawn as missed.
+  let START = "";
+  const inChallenge = (day) => !START || day >= START;
+
   function lastNDays(n) {
     const out = [];
-    for (let i = n - 1; i >= 0; i--) out.push(ymd(dayOffset(-i)));
-    return out;
+    for (let i = n - 1; i >= 0; i--) {
+      const d = ymd(dayOffset(-i));
+      if (inChallenge(d)) out.push(d);
+    }
+    return out.length ? out : [ymd(dayOffset(0))];
   }
 
   function monthDays() {
     const today = dayOffset(0);
     const out = [];
-    for (let d = 1; d <= today.getDate(); d++) out.push(ymd(new Date(today.getFullYear(), today.getMonth(), d)));
-    return out;
+    for (let d = 1; d <= today.getDate(); d++) {
+      const day = ymd(new Date(today.getFullYear(), today.getMonth(), d));
+      if (inChallenge(day)) out.push(day);
+    }
+    return out.length ? out : [ymd(today)];
+  }
+
+  async function loadConfig() {
+    if (DEMO) return;
+    try {
+      const res = await fetch(`${API}/api/config`, { cache: "no-store" });
+      if (res.ok) START = String((await res.json()).startDate || "");
+    } catch (_) { /* no start date, count everything */ }
   }
 
   function ago(iso) {
@@ -93,6 +112,9 @@
     rows.forEach((r) => {
       if (!people.has(r.name)) people.set(r.name, { days: new Map(), updated: null });
       const p = people.get(r.name);
+      // A 0 is a phone that checked in before walking (or while locked), not a
+      // score: show the day as not logged until a real count arrives.
+      if (!(r.steps > 0)) { if (!p.days.has(r.day)) return; else if (p.days.get(r.day) > 0) return; }
       p.days.set(r.day, r.steps);
       if (!p.updated || r.updated_at > p.updated) p.updated = r.updated_at;
     });
@@ -484,7 +506,7 @@
     for (let i = 0; i < first.getDay(); i++) out += `<span class="cal-blank"></span>`;
     for (let d = 1; d <= daysIn; d++) {
       const day = ymd(new Date(y, m, d));
-      const future = day > today;
+      const future = day > today || !inChallenge(day);
       if (!future) monthList.push(day);
       const cls = ["cal-day", day === today ? "cal-today" : "", day === calPick ? "cal-pick" : "", future ? "cal-future" : ""].join(" ").trim();
       let inner = `<span class="cal-num">${d}</span>`;
@@ -569,7 +591,9 @@
 
     $("week-empty").hidden = list.length > 0;
     $("week").hidden = list.length === 0;
+    $("week-h").textContent = days.length < WEEK_DAYS ? `Since ${shortDate(days[0])}` : "Last 7 days";
 
+    $("week").style.setProperty("--n", days.length);
     $("week-head").innerHTML = `<span></span>` +
       days.map((d) => `<span class="${d === today ? "today" : ""}">${esc(weekday(d))}<small>${esc(shortDate(d))}</small></span>`).join("") +
       `<span class="wk-th-total">Total</span>`;
@@ -1060,7 +1084,7 @@
   $("subtitle").textContent = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
   $("demo-note").hidden = !DEMO;
 
-  refresh().then(connectLive);
+  loadConfig().then(refresh).then(connectLive);
   setInterval(refresh, REFRESH_MS);
   // Keep "min ago" labels and the pace marker moving between refreshes.
   setInterval(() => { if (settled) renderLanes(); }, TICK_MS);

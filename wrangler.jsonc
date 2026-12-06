@@ -34,7 +34,7 @@
   // reads it from /api/config and sends every day from then on. Empty means
   // the last 60 days.
   "vars": {
-    "START_DATE": ""
+    "START_DATE": "2026-12-05"
   },
 
   // Keeps console.log output in the dashboard (Workers & Pages -> fitcheck

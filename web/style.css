@@ -682,7 +682,7 @@ h2 {
 .wk-head,
 .wk-row {
   display: grid;
-  grid-template-columns: minmax(56px, 0.9fr) repeat(7, minmax(0, 1fr)) minmax(80px, 0.9fr);
+  grid-template-columns: minmax(56px, 0.9fr) repeat(var(--n, 7), minmax(0, 1fr)) minmax(80px, 0.9fr);
   gap: 6px;
   align-items: center;
 }
@@ -1098,7 +1098,7 @@ code {
   .card-head { flex-wrap: wrap; }
   .detail-grid { grid-template-columns: 1fr 1fr; }
   .cal-day { min-height: 48px; padding: 4px; }
-  .wk-head, .wk-row { grid-template-columns: minmax(56px, 1fr) repeat(7, minmax(0, 1fr)) minmax(60px, 1fr); gap: 4px; }
+  .wk-head, .wk-row { grid-template-columns: minmax(56px, 1fr) repeat(var(--n, 7), minmax(0, 1fr)) minmax(60px, 1fr); gap: 4px; }
   .wk-name { font-size: 13px; padding-left: 0; }
   .wk-cell { height: 28px; font-size: 0; }
   .wk-cell.none { font-size: 12px; }

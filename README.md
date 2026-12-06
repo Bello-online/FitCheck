@@ -112,8 +112,10 @@ page of the Cloudflare dashboard before step 6.
   late steps are picked up by the next run. A re-sent day overwrites the
   stored one, except that a 0 never replaces a count already there.
 - The server keeps nothing before `START_DATE` in `wrangler.jsonc`
-  (`YYYY-MM-DD`; empty means the last 60 days). Change it and
-  `npm run deploy`. `GET /api/config` returns it.
+  (`YYYY-MM-DD`; empty means the last 60 days). It is set to 2026-12-05, the
+  day the challenge started. Change it and `npm run deploy`. `GET /api/config`
+  returns it, and the page uses it too: earlier days are greyed out in the
+  calendar and left out of every count.
 - `/submit` also still accepts the older one-day body `{ token, day, steps }`,
   so phones on the old Shortcut keep working.
 - Workers Logs are on (`observability` in `wrangler.jsonc`): errors and any
