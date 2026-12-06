@@ -7,9 +7,10 @@ serves the webpage.
 
 The page shows a summary row (group total today, how many are past the goal,
 the longest current streak), a ranking you can switch between today, this
-week and this month with a finish line at the goal, a 14-day trend chart where
-tapping a name follows that person and shows their average, best day, days at
-goal and streak, a month calendar with a check on every day someone hit the
+week and this month with a finish line at the goal, a 14-day chart with one
+row of bars per person (goal-hit days in the accent, the goal as a dashed line
+through each row) where tapping a name follows that person and shows their
+average, best day, days at goal and streak, a month calendar with a check on every day someone hit the
 goal (tap a day for its numbers, use the arrows or arrow keys to look back at
 earlier months), and a 7-day table. Today's lanes carry a pace marker (where
 12,000 a day would put you at this hour) and an arrow when a rank changed since

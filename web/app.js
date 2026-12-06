@@ -325,75 +325,67 @@
     $("chart-hint").textContent = selected ? `Following ${selected}` : "Tap a name to follow one person";
   }
 
-  const C = { W: 640, H: 300, L: 48, R: 12, T: 12, B: 28 };
-
-  function smooth(pts) {
-    if (pts.length === 0) return "";
-    if (pts.length === 1) return `M${pts[0][0]} ${pts[0][1]}`;
-    let d = `M${pts[0][0]} ${pts[0][1]}`;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
-      const lo = Math.min(p1[1], p2[1]), hi = Math.max(p1[1], p2[1]);
-      const c1y = Math.min(hi, Math.max(lo, p1[1] + (p2[1] - p0[1]) / 6));
-      const c2y = Math.min(hi, Math.max(lo, p2[1] - (p3[1] - p1[1]) / 6));
-      d += ` C${p1[0] + (p2[0] - p0[0]) / 6} ${c1y} ${p2[0] - (p3[0] - p1[0]) / 6} ${c2y} ${p2[0]} ${p2[1]}`;
-    }
-    return d;
-  }
+  // One row of bars per person, the goal as a dashed line through each row.
+  const C = { W: 640, L: 68, R: 12, T: 8, B: 28, ROW: 52, GAP: 10 };
 
   function renderChart() {
     chartDays = lastNDays(CHART_DAYS);
     const svg = $("chart");
+    const today = chartDays[chartDays.length - 1];
+    const rows = names
+      .map((n) => ({ n, p: people.get(n) }))
+      .filter((r) => chartDays.some((d) => stepsOn(r.p, d) != null))
+      .sort((a, b) => sumOver(b.p, chartDays) - sumOver(a.p, chartDays));
+
+    $("chart-empty").hidden = rows.length > 0;
+    svg.parentElement.hidden = rows.length === 0;
+    if (!rows.length) return;
+
+    const H = C.T + rows.length * (C.ROW + C.GAP) - C.GAP + C.B;
+    svg.setAttribute("viewBox", `0 0 ${C.W} ${H}`);
     const innerW = C.W - C.L - C.R;
-    const innerH = C.H - C.T - C.B;
+    const band = innerW / chartDays.length;
+    const bw = Math.min(18, band * 0.56);
+    const x = (i) => C.L + band * (i + 0.5);
 
     let maxV = 0;
-    names.forEach((n) => chartDays.forEach((d) => { maxV = Math.max(maxV, stepsOn(people.get(n), d) || 0); }));
-    const top = Math.ceil(Math.max(GOAL * 1.25, maxV * 1.08) / 2000) * 2000;
-    const x = (i) => C.L + (i / (chartDays.length - 1)) * innerW;
-    const y = (v) => C.T + innerH - (v / top) * innerH;
-
-    const any = names.some((n) => chartDays.some((d) => stepsOn(people.get(n), d) != null));
-    $("chart-empty").hidden = any;
-    svg.parentElement.hidden = !any;
-    if (!any) return;
+    rows.forEach((r) => chartDays.forEach((d) => { maxV = Math.max(maxV, stepsOn(r.p, d) || 0); }));
+    const top = Math.max(GOAL * 1.25, maxV * 1.05);
 
     let out = "";
-    [0, top].forEach((v) => {
-      out += `<line class="grid" x1="${C.L}" x2="${C.W - C.R}" y1="${y(v)}" y2="${y(v)}"/>`;
-      out += `<text class="ylab" x="${C.L - 8}" y="${y(v)}">${fmt(v)}</text>`;
+    rows.forEach((r, ri) => {
+      const y0 = C.T + ri * (C.ROW + C.GAP);
+      const base = y0 + C.ROW;
+      const yv = (v) => base - (v / top) * (C.ROW - 2);
+      const cls = "row" + (selected ? (r.n === selected ? " on" : " off") : "");
+      out += `<g class="${cls}">`;
+      out += `<line class="base" x1="${C.L}" x2="${C.W - C.R}" y1="${base}" y2="${base}"/>`;
+      out += `<line class="row-goal" x1="${C.L}" x2="${C.W - C.R}" y1="${yv(GOAL).toFixed(1)}" y2="${yv(GOAL).toFixed(1)}"/>`;
+      out += `<text class="rlab" x="${C.L - 12}" y="${y0 + C.ROW / 2}">${esc(r.n)}</text>`;
+      chartDays.forEach((d, i) => {
+        const v = stepsOn(r.p, d);
+        if (v == null) {
+          out += `<circle class="miss" cx="${x(i).toFixed(1)}" cy="${base - 3}" r="1.5"/>`;
+          return;
+        }
+        const yTop = yv(v);
+        const h = Math.max(2, base - yTop);
+        const k = "bar" + (v >= GOAL ? " hit" : "") + (d === today ? " today" : "");
+        out += `<rect class="${k}" x="${(x(i) - bw / 2).toFixed(1)}" y="${(base - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2"/>`;
+      });
+      out += `</g>`;
     });
-    out += `<line class="goal" x1="${C.L}" x2="${C.W - C.R}" y1="${y(GOAL)}" y2="${y(GOAL)}"/>`;
-    out += `<text class="ylab goal-lab" x="${C.L - 8}" y="${y(GOAL)}">${fmt(GOAL)}</text>`;
+
     chartDays.forEach((d, i) => {
       if ((chartDays.length - 1 - i) % 2 !== 0) return;
-      const anchor = i === 0 ? "start" : i === chartDays.length - 1 ? "end" : "middle";
-      out += `<text class="xlab" style="text-anchor:${anchor}" x="${x(i)}" y="${C.H - 8}">${esc(shortDate(d))}</text>`;
+      out += `<text class="xlab" style="text-anchor:middle" x="${x(i).toFixed(1)}" y="${H - 8}">${esc(shortDate(d))}</text>`;
     });
 
-    const ordered = [...names.filter((n) => n !== selected), ...(selected ? [selected] : [])];
-    ordered.forEach((n) => {
-      const p = people.get(n);
-      let seg = [];
-      const segs = [];
-      chartDays.forEach((d, i) => {
-        const v = stepsOn(p, d);
-        if (v == null) { if (seg.length) segs.push(seg); seg = []; return; }
-        seg.push([x(i), y(v)]);
-      });
-      if (seg.length) segs.push(seg);
-      const cls = "line" + (selected ? (n === selected ? " on" : " off") : "");
-      segs.forEach((s) => {
-        if (s.length === 1) out += `<circle class="${cls} dot" cx="${s[0][0]}" cy="${s[0][1]}" r="2.5"/>`;
-        else out += `<path class="${cls}" d="${smooth(s)}"/>`;
-      });
-      if (n === selected) segs.flat().forEach(([cx, cy]) => { out += `<circle class="pt" cx="${cx}" cy="${cy}" r="3"/>`; });
-    });
-
-    out += `<line id="cursor" class="cursor" x1="0" x2="0" y1="${C.T}" y2="${C.T + innerH}" visibility="hidden"/>`;
-    out += `<rect id="hit" x="${C.L}" y="${C.T}" width="${innerW}" height="${innerH}" fill="transparent"/>`;
+    out += `<line id="cursor" class="cursor" x1="0" x2="0" y1="${C.T}" y2="${H - C.B + 4}" visibility="hidden"/>`;
+    out += `<rect id="hit" x="${C.L}" y="${C.T}" width="${innerW}" height="${H - C.T - C.B + 4}" fill="transparent"/>`;
     svg.innerHTML = out;
     svg._x = x;
+    svg._band = band;
     setHover(hoverDay);
   }
 
@@ -434,8 +426,7 @@
     const svg = $("chart");
     const rect = svg.getBoundingClientRect();
     const px = ((e.clientX - rect.left) / rect.width) * C.W;
-    const innerW = C.W - C.L - C.R;
-    const i = Math.round(((px - C.L) / innerW) * (chartDays.length - 1));
+    const i = Math.floor((px - C.L) / (svg._band || 1));
     return Math.max(0, Math.min(chartDays.length - 1, i));
   }
 
