@@ -660,6 +660,98 @@ h2 {
 .dot.hit { background: var(--accent); }
 .dot.none { background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); }
 
+/* Winner's name in a calendar day */
+.cal-win {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+  color: var(--text-2);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The picked day's result */
+.day {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+}
+
+.day-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.day-date { font-weight: 500; }
+
+.day-win {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--raised);
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+
+.day-win .badge-disc { grid-row: auto; }
+.day-win-text { display: flex; flex-direction: column; min-width: 0; }
+
+.day-win-name {
+  font: 700 18px/22px var(--sans);
+  font-variation-settings: var(--wide);
+}
+
+.day-rank {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.day-rank li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto auto;
+  column-gap: 12px;
+  align-items: baseline;
+  padding: 8px 4px;
+  border-top: 1px solid var(--hairline);
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.day-rank li:first-child { border-top: 0; }
+.day-rank li:hover { background: var(--raised); }
+.day-rank li.selected .name { color: var(--accent); }
+
+.day-steps {
+  font: 700 15px/20px var(--sans);
+  font-variation-settings: var(--wide);
+  font-variant-numeric: tabular-nums;
+}
+
+.day-rank li.hit .day-steps { color: var(--accent); }
+
+.day-goal {
+  color: var(--muted);
+  font-size: 12px;
+  min-width: 72px;
+  text-align: right;
+}
+
+.day-none {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
 .cal-note {
   margin: 12px 0 0;
   color: var(--muted);
@@ -1105,6 +1197,6 @@ code {
   .wk-head span small { display: none; }
   .wk-total { font-size: 14px; line-height: 16px; }
   .wk-total small { font-size: 10px; line-height: 12px; }
-  .cal-val { display: none; }
+  .cal-val, .cal-win { display: none; }
   .cal-check { width: 12px; height: 12px; top: 4px; right: 4px; }
 }

@@ -532,26 +532,21 @@
         }).join("");
         const hits = names.filter((n) => (stepsOn(people.get(n), day) || 0) >= GOAL).length;
         if (hits) inner += CHECK;
+        const top = dayRanking(day)[0];
+        if (top) inner += `<span class="cal-win">${esc(top.n)}</span>`;
         inner += `<span class="dots">${dots}</span>`;
-        title += `: ${hits} of ${names.length} at goal`;
+        title += top ? `: ${top.n} won with ${fmt(top.v)}, ${hits} of ${names.length} at goal` : ": nothing logged";
       }
       out += `<button type="button" class="${cls}" data-day="${day}" style="${style}" title="${esc(title)}"${future ? " disabled" : ""}>${inner}</button>`;
     }
     $("cal").innerHTML = out;
 
-    // The picked day, or the month in one line
+    // The picked day as a result panel, otherwise the month in one line
     const note = $("cal-note");
-    if (calPick && calPick.slice(0, 7) === `${y}-${pad(m + 1)}`) {
-      const label = `${weekday(calPick)} ${shortDate(calPick)}`;
-      if (p) {
-        const v = stepsOn(p, calPick);
-        note.textContent = v == null ? `${label}: not logged` : `${label}: ${fmt(v)} steps${v >= GOAL ? ", goal hit" : `, ${fmt(GOAL - v)} short`}`;
-      } else {
-        const vals = names.map((n) => ({ n, v: stepsOn(people.get(n), calPick) })).filter((r) => r.v != null).sort((a, b) => b.v - a.v);
-        note.textContent = vals.length ? `${label}: ` + vals.map((r) => `${r.n} ${fmt(r.v)}`).join(" · ") : `${label}: nothing logged`;
-      }
-      return;
-    }
+    const picked = calPick && calPick.slice(0, 7) === `${y}-${pad(m + 1)}`;
+    $("day").hidden = !picked;
+    note.hidden = !!picked;
+    if (picked) { renderDay(calPick); return; }
     if (p) {
       const logged = loggedOver(p, monthList);
       const best = bestDay(p, monthList);
@@ -563,6 +558,45 @@
       const total = names.reduce((s, n) => s + sumOver(people.get(n), monthList), 0);
       note.textContent = total ? `${anyHit} ${anyHit === 1 ? "day" : "days"} with someone at goal · ${fmt(total)} steps together` : "Nothing logged this month";
     }
+  }
+
+  // Everyone who logged a day, best first
+  function dayRanking(day) {
+    return names.map((n) => ({ n, v: stepsOn(people.get(n), day) }))
+      .filter((r) => r.v != null)
+      .sort((a, b) => b.v - a.v);
+  }
+
+  function renderDay(day) {
+    const box = $("day");
+    const list = dayRanking(day);
+    const missing = names.filter((n) => stepsOn(people.get(n), day) == null);
+    const isToday = day === ymd(dayOffset(0));
+    const label = `${weekday(day)} ${shortDate(day)}`;
+    let out = `<div class="day-head"><span class="day-date">${esc(label)}${isToday ? " · so far" : ""}</span><button type="button" class="text-btn" id="day-clear">Close</button></div>`;
+    if (!list.length) {
+      out += `<p class="day-none">Nobody checked in</p>`;
+    } else {
+      const w = list[0];
+      const tie = list.length > 1 && list[1].v === w.v;
+      out += `<div class="day-win" data-name="${esc(w.n)}">
+        <span class="badge-disc win">${icon("trophy")}</span>
+        <span class="day-win-text"><span class="badge-title">${tie ? "Tied for the win" : isToday ? "Leading today" : "Winner"}</span>
+        <span class="day-win-name">${esc(w.n)}</span>
+        <span class="badge-sub">${fmt(w.v)} steps${w.v >= GOAL ? ", past the line" : `, ${fmt(GOAL - w.v)} short of the line`}${list.length > 1 && !tie ? ` · ${fmt(w.v - list[1].v)} ahead of ${esc(list[1].n)}` : ""}</span></span>
+      </div>`;
+      out += `<ol class="day-rank">` + list.map((r, i) => `<li class="${r.v >= GOAL ? "hit" : ""}${r.n === selected ? " selected" : ""}" data-name="${esc(r.n)}">
+          <span class="rank">${i + 1}</span><span class="name">${esc(r.n)}</span>
+          <span class="day-steps">${fmt(r.v)}</span>
+          <span class="day-goal">${r.v >= GOAL ? "goal hit" : `${fmt(GOAL - r.v)} short`}</span>
+        </li>`).join("") + `</ol>`;
+      if (list.length > 1 && !isToday) {
+        const l = list[list.length - 1];
+        if (l.v < GOAL) out += `<p class="day-none">Loser of the day: ${esc(l.n)}, ${fill(pick(ROASTS, day + l.n), l.v)}</p>`;
+      }
+    }
+    if (missing.length && list.length) out += `<p class="day-none">${esc(missing.join(", "))} ${missing.length === 1 ? "didn't" : "didn't"} check in</p>`;
+    box.innerHTML = out;
   }
 
   async function moveMonth(delta) {
@@ -1066,6 +1100,10 @@
     renderCalendar();
     const i = chartDays.indexOf(calPick);
     setHover(i >= 0 ? i : null);
+  });
+  $("day").addEventListener("click", (e) => {
+    if (e.target.closest("#day-clear")) { calPick = null; renderCalendar(); setHover(null); return; }
+    onPick(e);
   });
   $("cal-prev").addEventListener("click", () => moveMonth(-1));
   $("cal-next").addEventListener("click", () => moveMonth(1));
