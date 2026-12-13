@@ -573,30 +573,22 @@
     const missing = names.filter((n) => stepsOn(people.get(n), day) == null);
     const isToday = day === ymd(dayOffset(0));
     const label = `${weekday(day)} ${shortDate(day)}`;
-    let out = `<div class="day-head"><span class="day-date">${esc(label)}${isToday ? " · so far" : ""}</span><button type="button" class="text-btn" id="day-clear">Close</button></div>`;
+    box.innerHTML = `<div class="day-head"><span class="day-date">${isToday ? "Today's podium, so far" : `Podium, ${esc(label)}`}</span><button type="button" class="text-btn" id="day-clear">Close</button></div>
+      <div class="podium" id="day-podium"></div>
+      <p class="podium-note" id="day-note"></p>`;
     if (!list.length) {
-      out += `<p class="day-none">Nobody checked in</p>`;
-    } else {
-      const w = list[0];
-      const tie = list.length > 1 && list[1].v === w.v;
-      out += `<div class="day-win" data-name="${esc(w.n)}">
-        <span class="badge-disc win">${icon("trophy")}</span>
-        <span class="day-win-text"><span class="badge-title">${tie ? "Tied for the win" : isToday ? "Leading today" : "Winner"}</span>
-        <span class="day-win-name">${esc(w.n)}</span>
-        <span class="badge-sub">${fmt(w.v)} steps${w.v >= GOAL ? ", past the line" : `, ${fmt(GOAL - w.v)} short of the line`}${list.length > 1 && !tie ? ` · ${fmt(w.v - list[1].v)} ahead of ${esc(list[1].n)}` : ""}</span></span>
-      </div>`;
-      out += `<ol class="day-rank">` + list.map((r, i) => `<li class="${r.v >= GOAL ? "hit" : ""}${r.n === selected ? " selected" : ""}" data-name="${esc(r.n)}">
-          <span class="rank">${i + 1}</span><span class="name">${esc(r.n)}</span>
-          <span class="day-steps">${fmt(r.v)}</span>
-          <span class="day-goal">${r.v >= GOAL ? "goal hit" : `${fmt(GOAL - r.v)} short`}</span>
-        </li>`).join("") + `</ol>`;
-      if (list.length > 1 && !isToday) {
-        const l = list[list.length - 1];
-        if (l.v < GOAL) out += `<p class="day-none">Loser of the day: ${esc(l.n)}, ${fill(pick(ROASTS, day + l.n), l.v)}</p>`;
-      }
+      $("day-note").textContent = "Nobody checked in that day";
+      $("day-podium").hidden = true;
+      return;
     }
-    if (missing.length && list.length) out += `<p class="day-none">${esc(missing.join(", "))} ${missing.length === 1 ? "didn't" : "didn't"} check in</p>`;
-    box.innerHTML = out;
+    renderPodium(list, $("day-podium"), $("day-note"), !isToday);
+    const extra = [];
+    if (list.length > 1 && !isToday) {
+      const l = list[list.length - 1];
+      if (l.v < GOAL) extra.push(`Loser of the day: ${l.n}. ${fill(pick(ROASTS, day + l.n), l.v)}`);
+    }
+    if (missing.length) extra.push(`${missing.join(", ")} didn't check in`);
+    if (extra.length) box.insertAdjacentHTML("beforeend", extra.map((t) => `<p class="day-none">${esc(t)}</p>`).join(""));
   }
 
   async function moveMonth(delta) {
@@ -695,8 +687,7 @@
       <span class="coin-face front">${rank}</span><span class="coin-face back">FIT</span></span>`;
   }
 
-  function renderPodium(list) {
-    const box = $("podium");
+  function renderPodium(list, box = $("podium"), noteEl = $("podium-note"), final = false) {
     const heights = { 1: 112, 2: 80, 3: 56 };
     const order = [2, 1, 3];
     box.innerHTML = order.map((rank) => {
@@ -706,7 +697,7 @@
           <div class="block" style="--h:${heights[rank]}px"><span class="face top"></span><span class="face side"></span><span class="face front">${rank}</span></div></div>`;
       }
       // Hitting the goal is what counts, so a spot past 12k is never "behind"
-      const gap = r.v >= GOAL ? "past the line" : `${fmt(GOAL - r.v)} to the line`;
+      const gap = r.v >= GOAL ? "past the line" : final ? `${fmt(GOAL - r.v)} short` : `${fmt(GOAL - r.v)} to the line`;
       return `<div class="spot${r.v >= GOAL ? " crossed" : ""}" data-name="${esc(r.n)}">
         ${medalSVG(rank)}
         <span class="who">${esc(r.n)}</span>
@@ -716,12 +707,14 @@
       </div>`;
     }).join("");
 
-    const note = $("podium-note");
-    if (list.length === 1) note.textContent = `${list[0].n} is alone out there. Everyone else, phones on`;
+    const note = noteEl;
+    if (list.length === 1) note.textContent = final ? `${list[0].n} walked alone that day` : `${list[0].n} is alone out there. Everyone else, phones on`;
     else if (list.length >= 2) {
       const lead = list[0].v - list[1].v;
-      let t = lead === 0 ? `${list[0].n} and ${list[1].n} are dead level` : lead < 500 ? `${list[0].n} leads ${list[1].n} by ${fmt(lead)}. Anyone's race` : `${list[0].n} leads ${list[1].n} by ${fmt(lead)}`;
-      if (list.length > 3) t += ` · ${list.length - 3} off the podium`;
+      let t;
+      if (final) t = lead === 0 ? `${list[0].n} and ${list[1].n} tied for the win` : `${list[0].n} won by ${fmt(lead)} over ${list[1].n}`;
+      else t = lead === 0 ? `${list[0].n} and ${list[1].n} are dead level` : lead < 500 ? `${list[0].n} leads ${list[1].n} by ${fmt(lead)}. Anyone's race` : `${list[0].n} leads ${list[1].n} by ${fmt(lead)}`;
+      if (list.length > 3) t += ` · ${list.slice(3).map((r) => `${r.n} ${fmt(r.v)}`).join(", ")} off the podium`;
       note.textContent = t;
     } else note.textContent = "";
   }
@@ -1103,6 +1096,8 @@
   });
   $("day").addEventListener("click", (e) => {
     if (e.target.closest("#day-clear")) { calPick = null; renderCalendar(); setHover(null); return; }
+    const coin = e.target.closest("[data-burst]");
+    if (coin) { confetti.burstAt(coin); return; }
     onPick(e);
   });
   $("cal-prev").addEventListener("click", () => moveMonth(-1));

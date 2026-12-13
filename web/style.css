@@ -689,6 +689,10 @@ h2 {
 
 .day-date { font-weight: 500; }
 
+.day .podium { padding-top: 16px; }
+.day .block { animation: none; }
+.day .coin { animation-duration: 9s; }
+
 .day-win {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr);
